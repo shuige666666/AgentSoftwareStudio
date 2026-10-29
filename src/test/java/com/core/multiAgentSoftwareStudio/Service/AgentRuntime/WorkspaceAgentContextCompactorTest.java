@@ -45,6 +45,31 @@ class WorkspaceAgentContextCompactorTest {
         assertPairs(session.messages());
     }
 
+    /** 缺失哈希同属整组零写入拒绝，归档参数时仍保留补参指引及可复用的当前正文。 */
+    @Test
+    void archivesMissingHashRequestButPreservesRecoveryGuidance() {
+        var session = contextSession();
+        String guidance = "Use the full SHA-256 from read_files; reuse it if already available.";
+        addRound(session, "missing-hash", "apply_edits", "rejected-edit-body".repeat(1_000),
+                "{\"ok\":false,\"error\":\"MISSING_EXPECTED_HASH\",\"message\":\"" + guidance + "\"}");
+        addRound(session, "current", "read_files", "{}",
+                range(1, 260, "current-hash", "current-source-for-repair\\n".repeat(260)));
+        var policy = new WorkspaceAgentLimitsConfig().getContext();
+        policy.setMaxWorkingContextTokens(8_000);
+        var compactor = new WorkspaceAgentContextCompactor(policy);
+        var compacted = compactor.compact(session, "read_files", session.messages().getLast().content(), 8);
+        assertTrue(compacted.withinWorkingBudget());
+        assertTrue(session.messages().stream().anyMatch(message -> message.content().contains("current-source-for-repair")));
+        assertFalse(session.messages().stream().flatMap(message -> message.toolCalls().stream())
+                .anyMatch(call -> call.id().equals("missing-hash")));
+        compactor.compactForRetry(session, "read_files", session.messages().getLast().content(), 7);
+        assertTrue(session.messages().stream().anyMatch(message -> message.content().startsWith(
+                WorkspaceAgentContextCompactor.REJECTED_EDIT_PREFIX)
+                && message.content().contains("MISSING_EXPECTED_HASH") && message.content().contains(guidance)));
+        assertEquals(0, session.writeVersion());
+        assertPairs(session.messages());
+    }
+
     /** 归档后诊断仍能跨再次压缩和同源码续接；不恢复旧目标或重新执行失败编辑。 */
     @Test
     void preservesRejectionAcrossCompactionAndResume() throws Exception {

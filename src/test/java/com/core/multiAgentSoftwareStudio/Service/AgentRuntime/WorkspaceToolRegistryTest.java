@@ -109,8 +109,9 @@ class WorkspaceToolRegistryTest {
         assertEquals(2, session.writeVersion());
         assertFalse(session.completed());
 
-        String stale = registry.execute("apply_edits", objectMapper.writeValueAsString(Map.of("edits", edits)), session);
-        assertTrue(stale.contains("STALE_FILE"));
+        // 第二次请求中的 README 已存在，原新文件空哈希应提示补齐参数而非版本冲突。
+        String repeated = registry.execute("apply_edits", objectMapper.writeValueAsString(Map.of("edits", edits)), session);
+        assertTrue(repeated.contains("MISSING_EXPECTED_HASH"));
         String malformed = registry.execute("apply_edits", "{\"edits\":[", session);
         assertTrue(malformed.contains("TOOL_ARGUMENTS_INVALID_JSON"));
         String protectedWrite = registry.execute("apply_edits", objectMapper.writeValueAsString(Map.of("edits", List.of(

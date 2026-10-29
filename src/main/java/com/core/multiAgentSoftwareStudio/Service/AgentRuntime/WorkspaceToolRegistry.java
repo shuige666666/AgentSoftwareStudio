@@ -340,6 +340,13 @@ public class WorkspaceToolRegistry {
                 String original = previous != null ? previous.before()
                         : Files.exists(path) ? Files.readString(path, StandardCharsets.UTF_8) : null;
                 String current = previous != null ? previous.content() : original == null ? "" : original;
+                // 缺失参数不是版本冲突；调用方仍须提供已读版本的哈希，不能由工具代填。
+                if (original != null && expectedHash.isBlank()) {
+                    return jsonError("MISSING_EXPECTED_HASH", "expectedHash is required for existing file: " + relative
+                            + ". No files were written in this batch. Use the full SHA-256 from read_files for the version"
+                            + " you are editing; reuse it if already available. Read the file only if its content/hash is"
+                            + " unavailable. All edits to this file in a batch use the same original hash.");
+                }
                 // 同文件所有替换共用初始哈希；后续替换只检查暂存正文，不要求模型预测新哈希。
                 if (original == null ? !expectedHash.isEmpty() || previous == null && !oldText.isEmpty()
                         : !expectedHash.equals(sha256(original))) {
@@ -349,11 +356,13 @@ public class WorkspaceToolRegistry {
                 if (oldText.isEmpty() && current.isEmpty()) {
                     updated = newText;
                 } else {
-                    int first = current.indexOf(oldText);
-                    if (first < 0 || first != current.lastIndexOf(oldText)) {
+                    EditRange range = uniqueEditRange(current, oldText);
+                    if (range == null) {
                         return jsonError("EDIT_NOT_UNIQUE", "oldText must occur exactly once: " + relative);
                     }
-                    updated = current.substring(0, first) + newText + current.substring(first + oldText.length());
+                    String replacement = preserveEditLineEndings(newText,
+                            current.substring(range.start(), range.end()), current);
+                    updated = current.substring(0, range.start()) + replacement + current.substring(range.end());
                 }
                 if (updated.isBlank()) {
                     return jsonError("EMPTY_FILE", "Refusing to write a blank file: " + relative);
@@ -397,6 +406,41 @@ public class WorkspaceToolRegistry {
         prepared.forEach(edit -> changed.add(edit.relativePath()));
         return result.toString();
     }
+
+    /** 仅将 CRLF/LF 视作等价，仍要求正文和缩进完全相同且只命中一处。 */
+    private EditRange uniqueEditRange(String source, String oldText) {
+        String comparableSource = source.replace("\r\n", "\n");
+        String comparableOldText = oldText.replace("\r\n", "\n");
+        int first = comparableSource.indexOf(comparableOldText);
+        if (first < 0 || first != comparableSource.lastIndexOf(comparableOldText)) return null;
+        // 映射回原始正文后只替换命中范围，避免顺带改写文件其他位置的换行。
+        return new EditRange(originalTextOffset(source, first),
+                originalTextOffset(source, first + comparableOldText.length()));
+    }
+
+    /** 将统一换行后的字符位置映射回原始字符串，保留原文件字节范围。 */
+    private int originalTextOffset(String source, int comparableOffset) {
+        int originalOffset = 0;
+        for (int index = 0; index < comparableOffset; index++) {
+            char current = source.charAt(originalOffset++);
+            if (current == '\r' && originalOffset < source.length() && source.charAt(originalOffset) == '\n') {
+                originalOffset++;
+            }
+        }
+        return originalOffset;
+    }
+
+    /** 新正文沿用命中片段的换行；单行片段则沿用文件中已有的换行。 */
+    private String preserveEditLineEndings(String replacement, String matched, String source) {
+        String reference = matched.indexOf('\n') >= 0 ? matched : source;
+        int newline = reference.indexOf('\n');
+        if (newline < 0) return replacement;
+        String normalized = replacement.replace("\r\n", "\n");
+        return newline > 0 && reference.charAt(newline - 1) == '\r'
+                ? normalized.replace("\n", "\r\n") : normalized;
+    }
+
+    private record EditRange(int start, int end) { }
 
     /** 结束会话时清理持续容器，避免后台进程跨越工作流边界。 */
     public void closeSession(WorkspaceAgentSession session) {

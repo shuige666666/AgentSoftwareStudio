@@ -189,7 +189,7 @@ final class WorkspaceAgentContextCompactor {
         if ("apply_patch".equals(tool)) {
             return !result.path("ok").asBoolean(true) && result.path("applied").isArray();
         }
-        return Set.of("STALE_FILE", "EDIT_NOT_UNIQUE", "EMPTY_FILE", "NO_EDITS", "DUPLICATE_FILE_EDIT").contains(error)
+        return Set.of("MISSING_EXPECTED_HASH", "STALE_FILE", "EDIT_NOT_UNIQUE", "EMPTY_FILE", "NO_EDITS", "DUPLICATE_FILE_EDIT").contains(error)
                 || result.path("rollbackComplete").asBoolean() && result.path("changedFiles").isArray();
     }
 
