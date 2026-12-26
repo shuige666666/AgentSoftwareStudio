@@ -9,7 +9,6 @@ import com.core.multiAgentSoftwareStudio.Model.Workflow.SandboxExecutionResult;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.VerificationResult;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.VerificationStage;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.VerificationStepResult;
-import com.core.multiAgentSoftwareStudio.Model.Workflow.DevelopmentMilestoneState;
 import com.core.multiAgentSoftwareStudio.Service.Contract.ProjectProfileService;
 import com.core.multiAgentSoftwareStudio.Service.Workflow.RunJournalService;
 import com.core.multiAgentSoftwareStudio.Service.Workflow.VerificationResultService;
@@ -288,28 +287,6 @@ public class WorkspaceCheckpointService {
             }
         }
         return "";
-    }
-
-    /** 续接前先核对快照归属、真实路径及源码哈希。 */
-    public Path verifiedAcceptedSnapshot(Path projectRoot, DevelopmentMilestoneState.Task accepted) {
-        if (accepted == null || accepted.snapshotPath().isBlank() || accepted.sourceHash().isBlank()) {
-            throw new IllegalStateException("Accepted milestone has no verified source snapshot");
-        }
-        Path root = projectRoot.toAbsolutePath().normalize();
-        Path allowed = Path.of("studio-run-logs", root.getFileName().toString(), "checkpoints")
-                .toAbsolutePath().normalize();
-        Path source = Path.of(accepted.snapshotPath()).toAbsolutePath().normalize();
-        try {
-            if (!source.startsWith(allowed) || !source.getFileName().toString().equals("source")
-                    || !Files.isDirectory(source) || Files.isSymbolicLink(source)
-                    || !source.toRealPath().startsWith(allowed.toRealPath())
-                    || !fingerprint(source).equals(accepted.sourceHash())) {
-                throw new IllegalStateException("Accepted checkpoint path or hash is invalid");
-            }
-            return source;
-        } catch (IOException e) {
-            throw new IllegalStateException("Unable to verify accepted checkpoint", e);
-        }
     }
 
     /** 正式 Maven 验证只在断网容器运行；缓存缺项时由平台预取后重试同一命令。 */

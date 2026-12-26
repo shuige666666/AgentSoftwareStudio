@@ -1,12 +1,9 @@
 package com.core.multiAgentSoftwareStudio.Agent;
 
-import com.core.multiAgentSoftwareStudio.Model.Generation.FileBlueprint;
-import com.core.multiAgentSoftwareStudio.Model.Generation.PlanningDesign;
-import com.core.multiAgentSoftwareStudio.Model.Generation.PlanningConflictDecision;
-import com.core.multiAgentSoftwareStudio.Model.Generation.PrdDocument;
-import com.core.multiAgentSoftwareStudio.Model.Generation.ProjectStructure;
 import com.core.multiAgentSoftwareStudio.Model.Generation.Contract.ApiEndpointContract;
-import com.core.multiAgentSoftwareStudio.Model.Generation.Contract.FrontendCallContract;
+import com.core.multiAgentSoftwareStudio.Model.Generation.Contract.PageContract;
+import com.core.multiAgentSoftwareStudio.Model.Generation.PlanningDesign;
+import com.core.multiAgentSoftwareStudio.Model.Generation.PrdDocument;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.model.chat.ChatLanguageModel;
@@ -15,81 +12,75 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * 用同一规划角色分两步形成需求与总体设计，缺失关键字段时定向重试一次。
+ * V2 精简两步规划代理：需求摘要 -> 架构坐标与对外契约（不再预猜所有内部类文件蓝图）。
  */
 public class PlanningAgent extends AbstractJsonAgent {
+    private static final Pattern VALID_PACKAGE = Pattern.compile("[A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*");
+    private static final Pattern EXPLICIT_HTTP = Pattern.compile("(?i)\\b(GET|POST|PUT|PATCH|DELETE)\\s+(/[^\\s，。；,;)]*)");
+
     private static final String REQUIREMENT_PROMPT = """
-            You are the planning agent for a Java project generator. Preserve every explicitly requested
-            user-visible function and technical restriction. Do not drop features to make an MVP smaller.
-            Separate required behaviors from optional suggestions; do not add optional features to userStories.
+            You are the planning agent for a Java 17 / Spring Boot project generator.
+            Preserve every explicitly requested user-visible feature and technical restriction; do not drop features.
             Return one JSON object with exactly these top-level fields:
-            {"projectName":"...","projectGoal":"...",
-             "userStories":["B1: user can ...","B2: user can ..."],
-             "techStack":["explicit constraint or reasonable platform choice"],
-             "businessRules":["..."],"assumptions":["..."],"openQuestions":[]}
-            Give each required behavior a stable B1, B2, ... identifier. Describe observable success and
-            necessary error behavior in each story. Keep the original request authoritative.
-            """;
-    private static final String DESIGN_PROMPT = """
-            You are the same planning agent. Use BOTH the original request and requirement summary.
-            Design the project, domain flow, and public interface in one response. Do not silently remove
-            any B-numbered required behavior. Use Java 17 and Spring Boot 3.2.4 for a Spring Boot project.
-            Return one JSON object using this complete nested shape:
             {
-              "structure": {
-                "rootPackage":"com.example.app", "projectType":"SPRING_BOOT",
-                "mainClassName":"com.example.app.Application",
-                "files":[{"fileName":"Example.java","filePath":"src/main/java/com/example/app/Example.java",
-                  "layer":"base|service|controller|frontend","batchName":"business-capability",
-                  "functionalityDescription":"...","keyMethods":[],"dependsOn":[]}]},
-              "contract": {
-                "endpoints":[{"method":"POST","path":"/api/resources","requestDto":"DTO name or JSON",
-                  "responseDto":"DTO name or JSON","implementedBy":"Controller class or path",
-                  "description":"...","requestFields":{"field":"type and meaning"},
-                  "responseFields":{"field":"type and meaning"},
-                  "errorResponses":{"404":"when absent"},"behaviorIds":["B1"]}],
-                "views":[{"name":"view","templatePath":"src/main/resources/templates/view.html",
-                  "returnedBy":"Controller","description":"..."}],
-                "frontendCalls":[{"sourceFile":"src/main/resources/static/app.js",
-                  "method":"GET","path":"/api/resources","description":"..."}],
-                "additionalFiles":[{"fileName":"Extra.java","filePath":"src/main/java/com/example/app/Extra.java",
-                  "layer":"base","batchName":"business-capability",
-                  "functionalityDescription":"...","keyMethods":[],"dependsOn":[]}]},
-              "domainDesign":"domain objects, relationships, state changes, storage and key reasons",
-              "behaviorCoverage":{"B1":["POST /api/resources"]}
+              "projectName": "...",
+              "projectGoal": "...",
+              "userStories": ["B1: user can ...", "B2: user can ..."],
+              "techStack": ["Java 17", "Spring Boot 3.2.4", "..."],
+              "businessRules": ["..."],
+              "assumptions": ["..."],
+              "openQuestions": []
             }
-            Arrays may be empty when inapplicable, but every HTTP endpoint must have explicit method and path.
-            Use actual field names in requestFields and responseFields. Include required error semantics.
-            behaviorCoverage must cover each B-numbered story with observable endpoint or UI interaction.
-            For a project with several independently observable capabilities, assign the same short business
-            batchName to files serving each capability (for example article-create-query, comment-submit).
-            A capability may span domain, API, UI and tests; do not use technical layer names as batches.
-            For a small single-capability project, one business batch is enough. Shared support files may
-            use a shared name. Preserve every required B-numbered behavior across the complete plan.
-            Do not put test files, pom.xml, or the application bootstrap in structure.files; the platform
-            creates the build scaffold before business coding. Keep file paths project-relative.
-            Every Java file under src/main/java/ must reside inside rootPackage (for example src/main/java/<rootPackage path>/...).
-            """;
-    private static final String CONFLICT_PROMPT = """
-            You are reviewing a specific conflict between the original user request and the current plan.
-            Keep the original request authoritative. Do not change user-specified HTTP methods, paths, fields,
-            required behavior or platform acceptance criteria to accommodate the current implementation.
-            Routine code bugs and internal class/file choices are not planning conflicts: choose KEEP.
-            Choose REVISE only if a planning-derived public contract or design choice contradicts the request.
-            Return JSON only: {"decision":"KEEP or REVISE","reason":"concrete evidence and rationale"}.
+            Give each required behavior a stable unique B1, B2, ... prefix. Keep it concise and factual.
             """;
 
-    public record ConflictReview(String decision, String reason) { }
+    private static final String DESIGN_PROMPT = """
+            You are the same planning agent. Produce a CONCISE architecture and public contract JSON.
+            Do NOT invent internal Java/JS class lists; the coding agent will organize internal files cleanly under rootPackage.
+            Use Java 17 and Spring Boot 3.2.4 for Spring Boot web/REST projects.
+            Return one JSON object with this exact shape:
+            {
+              "projectType": "SPRING_BOOT",
+              "rootPackage": "com.example.app",
+              "mainClassName": "com.example.app.Application",
+              "dependencies": ["web", "validation", "jpa", "h2"],
+              "domainDesign": "Concise summary of domain entities, state transitions, persistence choice, and error rules.",
+              "endpoints": [
+                {
+                  "method": "POST",
+                  "path": "/api/items",
+                  "description": "Create an item",
+                  "requestFields": {"title": "string, required"},
+                  "responseFields": {"id": "long", "title": "string"},
+                  "errorResponses": {"400": "blank title", "404": "not found"},
+                  "behaviorIds": ["B1"]
+                }
+              ],
+              "pages": [
+                {
+                  "path": "/",
+                  "type": "STATIC_HTML",
+                  "description": "Single-page frontend interacting with the API"
+                }
+              ],
+              "behaviorCoverage": {"B1": ["POST /api/items", "GET /"]}
+            }
+            Rules:
+            - mainClassName MUST live directly inside rootPackage (e.g. rootPackage + ".Application").
+            - dependencies should include only needed starters from: web, validation, jpa, h2, thymeleaf, websocket.
+            - Preserve EVERY HTTP method and path explicitly mentioned in the original user request.
+            - pages[].type must be STATIC_HTML (for src/main/resources/static/) or THYMELEAF (for templates/).
+            - behaviorCoverage must map every B1, B2, ... story to at least one endpoint or page interaction.
+            """;
 
     public PlanningAgent(ChatLanguageModel model, JsonPromptExecutor promptExecutor, ObjectMapper objectMapper) {
         super(model, promptExecutor, objectMapper);
     }
 
-    /**
-     * 保留原始请求并检查必需行为标识；缺失时只修补需求摘要。
-     */
     public PrdDocument summarizeRequirements(String originalRequest) {
         PrdDocument first = askJson(REQUIREMENT_PROMPT, originalRequest, PrdDocument.class);
         List<String> missing = requirementProblems(first);
@@ -98,7 +89,7 @@ public class PlanningAgent extends AbstractJsonAgent {
         }
         PrdDocument repaired = askJson(REQUIREMENT_PROMPT,
                 "Original request:\n" + originalRequest + "\nPrevious summary:\n" + json(first)
-                        + "\nRepair only these omissions; preserve all other required behaviors:\n" + missing,
+                        + "\nRepair only these omissions:\n" + missing,
                 PrdDocument.class);
         List<String> remaining = requirementProblems(repaired);
         if (!remaining.isEmpty()) {
@@ -107,195 +98,131 @@ public class PlanningAgent extends AbstractJsonAgent {
         return repaired;
     }
 
-    /**
-     * 在同一次设计输出中取得结构和契约，并检查每个必需行为有公开实现入口。
-     */
     public PlanningDesign design(String originalRequest, PrdDocument requirements) {
-        return designWithContext(originalRequest, requirements, "");
-    }
-
-    /**
-     * 真正的公开约定冲突才修订设计，并保留原始请求明确指定的 HTTP 接口。
-     */
-    public PlanningConflictDecision reviewConflict(String originalRequest, PrdDocument requirements,
-                                                   PlanningDesign current, String evidence) {
-        String input = "Original request:\n" + originalRequest
-                + "\nRequirements:\n" + json(requirements)
-                + "\nCurrent effective design:\n" + json(current)
-                + "\nReported conflict evidence:\n" + evidence;
-        ConflictReview review = askJson(CONFLICT_PROMPT, input, ConflictReview.class);
-        if (review == null || blank(review.decision()) || blank(review.reason())) {
-            review = askJson(CONFLICT_PROMPT, input + "\nRepair: decision and reason must be present.",
-                    ConflictReview.class);
-        }
-        if (review == null || blank(review.decision()) || blank(review.reason())) {
-            throw new IllegalStateException("Planning conflict review missing decision or reason");
-        }
-        if (!"REVISE".equalsIgnoreCase(review.decision())) {
-            return new PlanningConflictDecision(false, review.reason(), null);
-        }
-        PlanningDesign revised = designWithContext(originalRequest, requirements,
-                "Current design:\n" + json(current) + "\nConfirmed planning conflict:\n" + evidence
-                        + "\nRevision reason:\n" + review.reason()
-                        + "\nRevise only the conflicting planning choice; retain all required behavior.");
-        if (!preservesExplicitHttpInterfaces(originalRequest, revised)) {
-            return new PlanningConflictDecision(false,
-                    "Revision rejected because it changed an HTTP interface explicitly fixed by the user. "
-                            + review.reason(), null);
-        }
-        return new PlanningConflictDecision(true, review.reason(), revised);
-    }
-
-    private PlanningDesign designWithContext(String originalRequest, PrdDocument requirements,
-                                             String additionalContext) {
-        String input = "Original request:\n" + originalRequest + "\nRequirement summary:\n" + json(requirements)
-                + (additionalContext.isBlank() ? "" : "\nConflict review context:\n" + additionalContext);
-        PlanningDesign first = normalize(askJson(DESIGN_PROMPT, input, PlanningDesign.class), requirements);
-        List<String> missing = designProblems(first, requirements);
-        if (missing.isEmpty()) {
+        String input = "Original request:\n" + originalRequest + "\nRequirement summary:\n" + json(requirements);
+        PlanningDesign first = normalize(askJson(DESIGN_PROMPT, input, PlanningDesign.class));
+        List<String> problems = designProblems(first, requirements, originalRequest);
+        if (problems.isEmpty()) {
             return first;
         }
         PlanningDesign repaired = normalize(askJson(DESIGN_PROMPT,
                 input + "\nPrevious design:\n" + json(first)
-                        + "\nRepair only these design omissions:\n" + missing,
-                PlanningDesign.class), requirements);
-        List<String> remaining = designProblems(repaired, requirements);
+                        + "\nRepair only these design issues:\n" + problems,
+                PlanningDesign.class));
+        List<String> remaining = designProblems(repaired, requirements, originalRequest);
         if (!remaining.isEmpty()) {
-            throw new IllegalStateException("Planning design fields missing: " + remaining);
+            throw new IllegalStateException("Planning design validation failed: " + remaining);
         }
         return repaired;
     }
 
-    private boolean preservesExplicitHttpInterfaces(String originalRequest, PlanningDesign design) {
-        java.util.regex.Matcher matcher = java.util.regex.Pattern
-                .compile("(?i)\\b(GET|POST|PUT|PATCH|DELETE)\\s+(/[^\\s，。；,;]*)")
-                .matcher(originalRequest == null ? "" : originalRequest);
-        while (matcher.find()) {
-            String method = matcher.group(1).toUpperCase();
-            String path = matcher.group(2);
-            boolean preserved = design.contract().endpoints().stream()
-                    .anyMatch(endpoint -> method.equals(endpoint.method()) && path.equals(endpoint.path()));
-            if (!preserved) return false;
-        }
-        return true;
-    }
-
     static List<String> requirementProblems(PrdDocument prd) {
         List<String> missing = new ArrayList<>();
-        if (prd == null || prd.projectName() == null || prd.projectName().isBlank()) missing.add("projectName");
-        if (prd == null || prd.projectGoal() == null || prd.projectGoal().isBlank()) missing.add("projectGoal");
+        if (prd == null || blank(prd.projectName())) missing.add("projectName");
+        if (prd == null || blank(prd.projectGoal())) missing.add("projectGoal");
         if (prd == null || prd.userStories().isEmpty()) {
             missing.add("userStories");
         } else {
             Set<String> ids = new HashSet<>();
             for (String story : prd.userStories()) {
                 String id = behaviorId(story);
-                if (id == null || !ids.add(id)) missing.add("unique B-numbered userStories");
+                if (id == null || !ids.add(id)) {
+                    missing.add("unique B-numbered userStories");
+                    break;
+                }
             }
         }
         return missing;
     }
 
-    static List<String> designProblems(PlanningDesign design, PrdDocument requirements) {
-        List<String> missing = new ArrayList<>();
-        if (design == null || design.structure() == null) return List.of("structure");
-        ProjectStructure structure = design.structure();
-        if (blank(structure.rootPackage())) missing.add("structure.rootPackage");
-        if (blank(structure.projectType())) missing.add("structure.projectType");
-        if (blank(structure.mainClassName())) missing.add("structure.mainClassName");
-        else if (!blank(structure.rootPackage())
-                && !structure.mainClassName().startsWith(structure.rootPackage() + ".")) {
-            missing.add("structure.mainClassName must be inside rootPackage (" + structure.rootPackage() + ")");
+    static List<String> designProblems(PlanningDesign design, PrdDocument requirements, String originalRequest) {
+        List<String> issues = new ArrayList<>();
+        if (design == null) return List.of("design");
+        if (blank(design.rootPackage()) || !VALID_PACKAGE.matcher(design.rootPackage()).matches()) {
+            issues.add("valid rootPackage");
         }
-        String expectedJavaPrefix = blank(structure.rootPackage()) ? ""
-                : "src/main/java/" + structure.rootPackage().replace('.', '/') + "/";
-        Set<String> packageMismatches = new java.util.LinkedHashSet<>();
-        for (FileBlueprint file : structure.files()) {
-            if (file == null || blank(file.filePath())) {
-                missing.add("structure.files.filePath");
-                continue;
-            }
-            checkJavaPackagePath(file.filePath(), expectedJavaPrefix, structure.rootPackage(), packageMismatches);
+        if (blank(design.mainClassName())) {
+            issues.add("mainClassName");
+        } else if (!blank(design.rootPackage())
+                && !design.mainClassName().startsWith(design.rootPackage() + ".")) {
+            issues.add("mainClassName must reside inside rootPackage (" + design.rootPackage() + ")");
         }
-        if (design.contract() != null) {
-            for (FileBlueprint file : design.contract().additionalFiles()) {
-                if (file == null || blank(file.filePath())) continue;
-                checkJavaPackagePath(file.filePath(), expectedJavaPrefix, structure.rootPackage(), packageMismatches);
+        if (design.endpoints().isEmpty() && design.pages().isEmpty()) {
+            issues.add("at least one public endpoint or page");
+        }
+        for (ApiEndpointContract ep : design.endpoints()) {
+            if (ep == null || blank(ep.method()) || blank(ep.path())) {
+                issues.add("endpoints.method/path");
+                break;
             }
         }
-        missing.addAll(packageMismatches);
-        if (design.contract() == null) {
-            missing.add("contract");
-        } else {
-            if (design.contract().endpoints().isEmpty() && design.contract().views().isEmpty()
-                    && design.contract().frontendCalls().isEmpty()) missing.add("public interface or interaction");
-            for (ApiEndpointContract endpoint : design.contract().endpoints()) {
-                if (endpoint == null || blank(endpoint.method()) || blank(endpoint.path())) {
-                    missing.add("contract.endpoints.method/path");
-                }
-            }
-            for (FrontendCallContract call : design.contract().frontendCalls()) {
-                if (call == null || blank(call.method()) || blank(call.path())) {
-                    missing.add("contract.frontendCalls.method/path");
-                }
-            }
+        if (blank(design.domainDesign())) {
+            issues.add("domainDesign");
         }
-        if (blank(design.domainDesign())) missing.add("domainDesign");
         if (requirements != null) {
             for (String story : requirements.userStories()) {
                 String id = behaviorId(story);
                 if (id != null && (design.behaviorCoverage().get(id) == null
-                        || design.behaviorCoverage().get(id).isEmpty())) missing.add("behaviorCoverage." + id);
+                        || design.behaviorCoverage().get(id).isEmpty())) {
+                    issues.add("behaviorCoverage." + id);
+                }
             }
         }
-        return missing;
+        if (originalRequest != null && !originalRequest.isBlank()) {
+            Matcher m = EXPLICIT_HTTP.matcher(originalRequest);
+            while (m.find()) {
+                String method = m.group(1).toUpperCase();
+                String path = m.group(2);
+                boolean preserved = design.endpoints().stream()
+                        .anyMatch(ep -> ep != null
+                                && method.equalsIgnoreCase(ep.method())
+                                && path.equals(ep.path()));
+                if (!preserved) {
+                    issues.add("missing user-specified endpoint " + method + " " + path);
+                }
+            }
+        }
+        return issues;
     }
 
-    private PlanningDesign normalize(PlanningDesign design, PrdDocument requirements) {
-        if (design == null || design.structure() == null) return design;
-        ProjectStructure structure = design.structure();
-        String type = structure.projectType();
-        if (blank(type) && requirements != null && requirements.techStack().stream()
-                .anyMatch(stack -> stack.toLowerCase().contains("spring boot"))) type = "SPRING_BOOT";
-        String main = structure.mainClassName();
-        if (blank(main) && !blank(structure.rootPackage())) {
-            List<String> candidates = structure.files().stream().filter(java.util.Objects::nonNull)
-                    .map(FileBlueprint::targetPath).filter(path -> path.endsWith("Application.java"))
-                    .map(path -> structure.rootPackage() + "." + path.substring(path.lastIndexOf('/') + 1,
-                            path.length() - ".java".length())).distinct().toList();
-            if (candidates.size() == 1) main = candidates.getFirst();
+    private PlanningDesign normalize(PlanningDesign design) {
+        if (design == null) return null;
+        String pkg = design.rootPackage();
+        String main = design.mainClassName();
+        if (!blank(pkg)) {
+            if (blank(main)) {
+                main = pkg + ".Application";
+            } else if (!main.contains(".")) {
+                main = pkg + "." + main;
+            }
         }
-        return new PlanningDesign(new ProjectStructure(structure.rootPackage(), type, main, structure.files()),
-                design.contract(), design.domainDesign(), design.behaviorCoverage());
+        List<PageContract> pages = design.pages() == null ? List.of() : design.pages();
+        return new PlanningDesign(
+                blank(design.projectType()) ? "SPRING_BOOT" : design.projectType(),
+                pkg,
+                main,
+                design.dependencies(),
+                design.domainDesign(),
+                design.endpoints(),
+                pages,
+                design.behaviorCoverage());
+    }
+
+    private static String behaviorId(String story) {
+        if (story == null) return null;
+        Matcher matcher = Pattern.compile("^\\s*(B\\d+)\\b").matcher(story);
+        return matcher.find() ? matcher.group(1) : null;
     }
 
     private String json(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Unable to serialize planning context", e);
-        }
-    }
-
-    /** 阻止入口包名与业务源码包名错位导致的 Spring 组件/仓库扫描失败。 */
-    private static void checkJavaPackagePath(String rawPath, String expectedJavaPrefix,
-                                             String rootPackage, Set<String> mismatches) {
-        if (expectedJavaPrefix.isEmpty() || mismatches.size() >= 5) return;
-        String normalized = rawPath.trim().replace('\\', '/');
-        if (normalized.startsWith("src/main/java/") && normalized.endsWith(".java")
-                && !normalized.startsWith(expectedJavaPrefix)) {
-            mismatches.add("structure.files.filePath outside rootPackage (" + rootPackage + "): " + normalized);
+            return String.valueOf(value);
         }
     }
 
     private static boolean blank(String value) {
         return value == null || value.isBlank();
-    }
-
-    private static String behaviorId(String story) {
-        if (story == null) return null;
-        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("^(B[1-9][0-9]*):\\s+.+")
-                .matcher(story.trim());
-        return matcher.matches() ? matcher.group(1) : null;
     }
 }

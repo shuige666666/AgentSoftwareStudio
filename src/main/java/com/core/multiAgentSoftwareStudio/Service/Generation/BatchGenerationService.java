@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import java.util.function.Consumer;
 
 /**
- * 委托 V2 连续开发运行时在同一工作区会话中完成实现、测试、修复与权威验证。
+ * 委托 V2 连续开发运行时，在单一工作区会话内完成实现、测试、修复与权威验证。
  */
 @Service
 public class BatchGenerationService {
@@ -20,10 +20,8 @@ public class BatchGenerationService {
     }
 
     public WorkspaceAgentRunResult generateProject(SoftwareStudioWorkflowData data, Consumer<String> logger) {
-        logger.accept("4. DevelopmentAgent is implementing and verifying the complete project.");
-        String objective = data.milestoneState != null && data.milestoneState.active()
-                ? DevelopmentMilestoneObjective.render(data)
-                : DevelopmentMilestoneObjective.renderSingle(data, true);
+        logger.accept("3. DevelopmentAgent is implementing and verifying the complete project.");
+        String objective = ProjectSpecFormatter.render(data);
 
         WorkspaceAgentRunResult result = runtime.run(data, objective, logger);
         if (!result.completed()) {

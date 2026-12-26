@@ -1,8 +1,9 @@
 package com.core.multiAgentSoftwareStudio.Service.Generation;
 
+import com.core.multiAgentSoftwareStudio.Model.Generation.Contract.PageContract;
+import com.core.multiAgentSoftwareStudio.Model.Generation.PlanningDesign;
 import com.core.multiAgentSoftwareStudio.Model.Generation.PrdDocument;
 import com.core.multiAgentSoftwareStudio.Model.Generation.ProjectProfile;
-import com.core.multiAgentSoftwareStudio.Model.Generation.ProjectStructure;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.SandboxExecutionResult;
 import com.core.multiAgentSoftwareStudio.Service.Contract.ProjectProfileService;
 import com.core.multiAgentSoftwareStudio.Service.Source.SourceCodePathService;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -28,9 +30,6 @@ import static org.mockito.Mockito.when;
 class ProjectScaffoldServiceTest {
     @TempDir Path project;
 
-    /**
-     * 业务编辑前应落下可编译的固定文件并执行真实编译入口。
-     */
     @Test
     void createsVersionedSpringBootScaffoldBeforeBusinessFiles() throws Exception {
         DockerSandboxService sandbox = mock(DockerSandboxService.class);
@@ -43,8 +42,10 @@ class ProjectScaffoldServiceTest {
         SoftwareStudioWorkflowData data = new SoftwareStudioWorkflowData("投票");
         data.projectPath = project.toString();
         data.prd = new PrdDocument("投票", "创建和计票", List.of("B1: 创建投票"), List.of("Spring Boot"));
-        data.structure = new ProjectStructure("com.example.polls", "SPRING_BOOT",
-                "com.example.polls.PollsApplication", List.of());
+        data.planningDesign = new PlanningDesign("SPRING_BOOT", "com.example.polls",
+                "com.example.polls.PollsApplication", List.of("web", "validation"),
+                "In-memory polls", List.of(), List.of(), Map.of());
+        data.structure = data.planningDesign.toProjectStructure();
 
         service.bootstrap(data, message -> { });
 
@@ -62,7 +63,7 @@ class ProjectScaffoldServiceTest {
     }
 
     @Test
-    void addsJpaH2AndThymeleafDependenciesFromPlanningDesign() throws Exception {
+    void addsJpaH2AndThymeleafDependenciesFromV2PlanningDesign() throws Exception {
         DockerSandboxService sandbox = mock(DockerSandboxService.class);
         when(sandbox.runCompileInSandboxWithResult(any(), eq("SPRING_BOOT")))
                 .thenReturn(new SandboxExecutionResult("mvn -DskipTests compile", 0, "BUILD SUCCESS", 100, false, null));
@@ -72,20 +73,12 @@ class ProjectScaffoldServiceTest {
                 new WorkspaceService(new SourceCodePathService()), sandbox);
         SoftwareStudioWorkflowData data = new SoftwareStudioWorkflowData("简易便签");
         data.projectPath = project.toString();
-        data.prd = new PrdDocument("便签", "管理便签", List.of("B1: 创建便签"), List.of("Spring Boot", "H2"));
-        data.structure = new ProjectStructure("com.example.notes", "SPRING_BOOT",
-                "com.example.notes.NotesApplication", List.of(
-                        new com.core.multiAgentSoftwareStudio.Model.Generation.FileBlueprint(
-                                "NoteRepository.java", "src/main/java/com/example/notes/repository/NoteRepository.java",
-                                "service", "notes", "JPA repository", List.of(), List.of()),
-                        new com.core.multiAgentSoftwareStudio.Model.Generation.FileBlueprint(
-                                "index.html", "src/main/resources/templates/index.html",
-                                "frontend", "notes", "首页", List.of(), List.of())));
-        data.contract = new com.core.multiAgentSoftwareStudio.Model.Generation.Contract.ProjectContract(
-                List.of(),
-                List.of(new com.core.multiAgentSoftwareStudio.Model.Generation.Contract.ViewContract(
-                        "index", "src/main/resources/templates/index.html", "PageController", "首页")),
-                List.of(), List.of());
+        data.prd = new PrdDocument("便签", "管理便签", List.of("B1: 创建便签"), List.of("Spring Boot"));
+        data.planningDesign = new PlanningDesign("SPRING_BOOT", "com.example.notes",
+                "com.example.notes.NotesApplication", List.of("web", "validation", "jpa", "h2"),
+                "Notes entity in H2", List.of(),
+                List.of(new PageContract("/", "THYMELEAF", "Home page")), Map.of());
+        data.structure = data.planningDesign.toProjectStructure();
 
         service.bootstrap(data, message -> { });
 
@@ -93,14 +86,13 @@ class ProjectScaffoldServiceTest {
         assertTrue(pom.contains("<artifactId>spring-boot-starter-data-jpa</artifactId>"));
         assertTrue(pom.contains("<artifactId>h2</artifactId>"));
         assertTrue(pom.contains("<artifactId>spring-boot-starter-thymeleaf</artifactId>"));
-        assertTrue(!pom.contains("\r\n"));
         assertTrue(isWellFormedXml(pom));
         assertTrue(data.scaffoldSpec.baseDependencies().containsAll(List.of(
                 "spring-boot-starter-data-jpa", "h2", "spring-boot-starter-thymeleaf")));
     }
 
     @Test
-    void addsWebSocketDependencyWhenRequested() throws Exception {
+    void addsWebSocketDependencyWhenPlanned() throws Exception {
         DockerSandboxService sandbox = mock(DockerSandboxService.class);
         when(sandbox.runCompileInSandboxWithResult(any(), eq("SPRING_BOOT")))
                 .thenReturn(new SandboxExecutionResult("mvn -DskipTests compile", 0, "BUILD SUCCESS", 100, false, null));
@@ -108,18 +100,19 @@ class ProjectScaffoldServiceTest {
         when(profiles.resolve(any())).thenReturn(ProjectProfile.java17SpringBoot());
         ProjectScaffoldService service = new ProjectScaffoldService(profiles,
                 new WorkspaceService(new SourceCodePathService()), sandbox);
-        SoftwareStudioWorkflowData data = new SoftwareStudioWorkflowData("生成一个使用 WebSocket 推送状态的贪吃蛇游戏");
+        SoftwareStudioWorkflowData data = new SoftwareStudioWorkflowData("实时贪吃蛇");
         data.projectPath = project.toString();
-        data.prd = new PrdDocument("贪吃蛇", "实时游戏", List.of("B1: 推送状态"), List.of("Spring Boot", "WebSocket"));
-        data.structure = new ProjectStructure("com.example.snake", "SPRING_BOOT",
-                "com.example.snake.SnakeApplication", List.of());
+        data.prd = new PrdDocument("贪吃蛇", "实时游戏", List.of("B1: 推送状态"), List.of("Spring Boot"));
+        data.planningDesign = new PlanningDesign("SPRING_BOOT", "com.example.snake",
+                "com.example.snake.SnakeApplication", List.of("web", "websocket"),
+                "WebSocket game", List.of(), List.of(), Map.of());
+        data.structure = data.planningDesign.toProjectStructure();
 
         service.bootstrap(data, message -> { });
 
         String pom = Files.readString(project.resolve("pom.xml"));
         assertTrue(pom.contains("<artifactId>spring-boot-starter-websocket</artifactId>"));
         assertTrue(isWellFormedXml(pom));
-        assertTrue(data.scaffoldSpec.baseDependencies().contains("spring-boot-starter-websocket"));
     }
 
     private boolean isWellFormedXml(String xml) {

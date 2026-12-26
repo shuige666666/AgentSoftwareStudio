@@ -3,7 +3,6 @@ package com.core.multiAgentSoftwareStudio.Service.Contract;
 import com.core.multiAgentSoftwareStudio.Model.Generation.Contract.ApiEndpointContract;
 import com.core.multiAgentSoftwareStudio.Model.Generation.FileBlueprint;
 import com.core.multiAgentSoftwareStudio.Model.Generation.Contract.FrontendCallContract;
-import com.core.multiAgentSoftwareStudio.Model.Generation.GenerationBatch;
 import com.core.multiAgentSoftwareStudio.Model.Generation.Contract.ProjectContract;
 import com.core.multiAgentSoftwareStudio.Model.Generation.SourceCode;
 import com.core.multiAgentSoftwareStudio.Model.Generation.Contract.ViewContract;
@@ -68,41 +67,6 @@ public class ContractValidationService {
             "\\b(?:th:)?method\\s*=\\s*([\"'])(.*?)\\1", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
     private static final Pattern TEXTAREA_PATTERN = Pattern.compile(
             "<textarea\\b([^>]*)>(.*?)</textarea>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
-
-    /**
-     * 对当前批次的生成结果做轻量契约校验
-     */
-    public List<String> validateBatch(GenerationBatch batch, List<SourceCode> generatedFiles) {
-        List<String> warnings = new ArrayList<>();
-        if (batch == null || batch.files().isEmpty()) {
-            return warnings;
-        }
-
-        Map<String, SourceCode> fileIndex = new LinkedHashMap<>();
-        for (SourceCode generatedFile : generatedFiles) {
-            fileIndex.put(sourceCodePathService.normalizePath(generatedFile.filename()), generatedFile);
-        }
-
-        for (FileBlueprint blueprint : batch.files()) {
-            SourceCode generated = findMatchingFile(fileIndex, sourceCodePathService.normalizePath(blueprint.targetPath()));
-            if (generated == null) {
-                warnings.add("Missing generated file for blueprint: " + blueprint.targetPath());
-                continue;
-            }
-
-            String code = generated.code() == null ? "" : generated.code();
-            if (containsPlaceholder(code)) {
-                warnings.add("Placeholder implementation detected in " + generated.filename());
-            }
-
-            if (generated.filename().endsWith(".java")) {
-                validatePackage(generated.filename(), code, warnings);
-                validatePublicType(generated.filename(), code, warnings);
-                validateLayerHints(blueprint, generated.filename(), code, warnings);
-            }
-        }
-        return warnings;
-    }
 
     /**
      * 对完整项目做跨文件契约校验，补上单个生成批次看不到的问题

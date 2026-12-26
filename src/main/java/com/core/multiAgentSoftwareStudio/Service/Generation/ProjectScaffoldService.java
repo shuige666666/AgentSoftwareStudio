@@ -155,32 +155,10 @@ public class ProjectScaffoldService {
         }
     }
 
-    /** 根据规划信号预装 JPA 与 H2，避免开发模型开局手改 pom.xml。 */
+    /** 根据规划依赖清单与文本信号预装 JPA 与 H2，避免开发模型开局手改 pom.xml。 */
     private boolean needsJpaAndH2(SoftwareStudioWorkflowData data) {
         if (data == null) return false;
-        if (data.structure != null) {
-            for (var file : data.structure.files()) {
-                if (file == null) continue;
-                String path = file.targetPath().toLowerCase(Locale.ROOT);
-                String text = (file.functionalityDescription() + " " + String.join(" ", file.keyMethods()))
-                        .toLowerCase(Locale.ROOT);
-                if (path.contains("/repository/") || path.contains("/entity/") || path.endsWith("repository.java")
-                        || containsAny(text, "jpa", "spring data", "hibernate", "@entity", "持久化实体")) {
-                    return true;
-                }
-            }
-        }
-        if (data.contract != null) {
-            for (var file : data.contract.additionalFiles()) {
-                if (file == null) continue;
-                String path = file.targetPath().toLowerCase(Locale.ROOT);
-                String text = file.functionalityDescription().toLowerCase(Locale.ROOT);
-                if (path.contains("/repository/") || path.contains("/entity/") || path.endsWith("repository.java")
-                        || containsAny(text, "jpa", "spring data", "hibernate", "@entity", "持久化实体")) {
-                    return true;
-                }
-            }
-        }
+        if (hasPlannedDependency(data, "jpa", "h2", "data-jpa", "hibernate")) return true;
         if (data.prd != null && data.prd.techStack().stream()
                 .anyMatch(item -> item != null && containsAny(item.toLowerCase(Locale.ROOT),
                         "jpa", "hibernate", "spring data", "h2"))) {
@@ -191,35 +169,36 @@ public class ProjectScaffoldService {
                         "jpa", "hibernate", "@entity", "h2");
     }
 
-    /** 根据视图契约或模板蓝图预装 Thymeleaf。 */
+    /** 根据规划依赖清单、Thymeleaf 页面契约或技术栈信号预装 Thymeleaf。 */
     private boolean needsThymeleaf(SoftwareStudioWorkflowData data) {
         if (data == null) return false;
-        if (data.contract != null && !data.contract.views().isEmpty()) return true;
-        if (data.structure != null && data.structure.files().stream()
-                .filter(java.util.Objects::nonNull)
-                .map(file -> file.targetPath().toLowerCase(Locale.ROOT))
-                .anyMatch(path -> path.startsWith("src/main/resources/templates/") && path.endsWith(".html"))) {
+        if (hasPlannedDependency(data, "thymeleaf")) return true;
+        if (data.planningDesign != null && data.planningDesign.pages().stream()
+                .anyMatch(page -> page != null && page.isThymeleaf())) {
             return true;
         }
+        if (data.contract != null && !data.contract.views().isEmpty()) return true;
         return data.prd != null && data.prd.techStack().stream()
                 .anyMatch(item -> item != null && item.toLowerCase(Locale.ROOT).contains("thymeleaf"));
     }
 
-    /** 根据需求或蓝图明确信号预装 WebSocket。 */
+    /** 根据规划依赖清单或需求信号预装 WebSocket。 */
     private boolean needsWebSocket(SoftwareStudioWorkflowData data) {
         if (data == null) return false;
+        if (hasPlannedDependency(data, "websocket", "stomp")) return true;
         if (data.userRequest != null && containsAny(data.userRequest.toLowerCase(Locale.ROOT), "websocket", "stomp")) {
             return true;
         }
-        if (data.prd != null && data.prd.techStack().stream()
-                .anyMatch(item -> item != null && containsAny(item.toLowerCase(Locale.ROOT), "websocket", "stomp"))) {
-            return true;
-        }
-        return data.structure != null && data.structure.files().stream()
+        return data.prd != null && data.prd.techStack().stream()
+                .anyMatch(item -> item != null && containsAny(item.toLowerCase(Locale.ROOT), "websocket", "stomp"));
+    }
+
+    private boolean hasPlannedDependency(SoftwareStudioWorkflowData data, String... markers) {
+        if (data.planningDesign == null || data.planningDesign.dependencies().isEmpty()) return false;
+        return data.planningDesign.dependencies().stream()
                 .filter(java.util.Objects::nonNull)
-                .anyMatch(file -> containsAny(
-                        (file.targetPath() + " " + file.functionalityDescription()).toLowerCase(Locale.ROOT),
-                        "websocket", "stomp"));
+                .map(dep -> dep.toLowerCase(Locale.ROOT))
+                .anyMatch(dep -> containsAny(dep, markers));
     }
 
     private boolean containsAny(String text, String... markers) {

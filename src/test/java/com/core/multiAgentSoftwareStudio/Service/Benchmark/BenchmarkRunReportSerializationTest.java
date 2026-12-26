@@ -12,7 +12,6 @@ import com.core.multiAgentSoftwareStudio.Model.Benchmark.BenchmarkCaseResult;
 import com.core.multiAgentSoftwareStudio.Model.Benchmark.BenchmarkQualityResult;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.FailureKind;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.WorkflowRunSummary;
-import com.core.multiAgentSoftwareStudio.Model.Workflow.SliceDeliverySummary;
 import com.core.multiAgentSoftwareStudio.Model.Metric.LlmFailureCounts;
 import com.core.multiAgentSoftwareStudio.Model.Metric.LlmFinishReasonCounts;
 import com.core.multiAgentSoftwareStudio.Model.Metric.LlmOutputValidationCounts;
@@ -140,14 +139,9 @@ class BenchmarkRunReportSerializationTest {
                 new BenchmarkVerificationSummary(
                         0, 1, true, false, 0, 0, 0, 120, 80, FailureKind.BUILD_PROFILE),
                 new WorkflowRunSummary(
-                        2, 3, 1, 0, 0, 0,
+                        2, 3, 18, 34,
                         Map.of(FailureKind.BUILD_PROFILE, 1L),
-                        Map.of(), Map.of("PROFILE_POM_XML", 1L),
-                        new SliceDeliverySummary(
-                                2, 1, 1, 0, 2, 1, 1, 4, 3, 1, 0, false, Map.of("poll", 1), null,
-                                "", "", 2, 2, 1, 1, 0, 0,
-                                "global-repair-budget-v1", "vertical-slice-v1",
-                                "spring boot mvc", "SPRING_BOOT", "java17-spring-boot-3.2")),
+                        Map.of("PACKAGE_ROOT", 1L)),
                 null);
 
         JsonNode json = new ObjectMapper().valueToTree(result);
@@ -159,17 +153,9 @@ class BenchmarkRunReportSerializationTest {
         assertEquals(4, json.at("/validationWarningCount").asInt());
         assertEquals(0, json.at("/verificationSummary/buildExitCode").asInt());
         assertEquals(1, json.at("/verificationSummary/testExitCode").asInt());
-        assertEquals(1, json.at("/runSummary/repairAttempts").asInt());
-        assertEquals(1, json.at("/runSummary/failedGateCounts/PROFILE_POM_XML").asInt());
-        assertEquals(2, json.at("/runSummary/sliceDelivery/plannedSlices").asInt());
-        assertEquals(1, json.at("/runSummary/sliceDelivery/sliceRepairCounts/poll").asInt());
-        assertEquals(4, json.at("/runSummary/sliceDelivery/repairBudgetLimit").asInt());
-        assertEquals(2, json.at("/runSummary/sliceDelivery/repairRollbackCount").asInt());
-        assertEquals(1, json.at("/runSummary/sliceDelivery/repeatedRegressionStopCount").asInt());
-        assertEquals(2, json.at("/runSummary/sliceDelivery/admittedTestFiles").asInt());
-        assertEquals(1, json.at("/runSummary/sliceDelivery/acceptedTestFiles").asInt());
-        assertEquals(1, json.at("/runSummary/sliceDelivery/skippedFutureTypeTests").asInt());
-        assertEquals("SPRING_BOOT", json.at("/runSummary/sliceDelivery/effectiveProjectType").asText());
+        assertEquals(18, json.at("/runSummary/modelTurnsUsed").asInt());
+        assertEquals(34, json.at("/runSummary/toolCallsUsed").asInt());
+        assertEquals(1, json.at("/runSummary/failedGateCounts/PACKAGE_ROOT").asInt());
         assertEquals("NOT_APPLICABLE", json.at("/behavior/status").asText());
     }
 

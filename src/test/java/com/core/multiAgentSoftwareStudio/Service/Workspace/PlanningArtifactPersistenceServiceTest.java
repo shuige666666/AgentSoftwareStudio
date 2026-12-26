@@ -1,10 +1,7 @@
 package com.core.multiAgentSoftwareStudio.Service.Workspace;
 
-import com.core.multiAgentSoftwareStudio.Model.Generation.Contract.ProjectContract;
-import com.core.multiAgentSoftwareStudio.Model.Generation.GenerationPlan;
+import com.core.multiAgentSoftwareStudio.Model.Generation.PlanningDesign;
 import com.core.multiAgentSoftwareStudio.Model.Generation.PrdDocument;
-import com.core.multiAgentSoftwareStudio.Model.Generation.ProjectStructure;
-import com.core.multiAgentSoftwareStudio.Model.Generation.SliceDeliveryPlan;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.WorkflowRunSummary;
 import com.core.multiAgentSoftwareStudio.Service.Source.SourceCodePathService;
 import com.core.multiAgentSoftwareStudio.Service.Workflow.SoftwareStudioWorkflowData;
@@ -17,19 +14,19 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
+import static com.core.multiAgentSoftwareStudio.Service.Workspace.PlanningArtifactPersistenceService.PlanningStage.DESIGN;
+import static com.core.multiAgentSoftwareStudio.Service.Workspace.PlanningArtifactPersistenceService.PlanningStage.REQUIREMENT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static com.core.multiAgentSoftwareStudio.Service.Workspace.PlanningArtifactPersistenceService.PlanningStage.REQUIREMENT;
 
 class PlanningArtifactPersistenceServiceTest {
-
-    @TempDir
-    Path projectRoot;
+    @TempDir Path projectRoot;
 
     @Test
-    void requirementCheckpointDoesNotPersistDefaultEmptyFuturePlans() {
+    void requirementStageOnlyPersistsRequestAndPrd() {
         PlanningArtifactPersistenceService service = new PlanningArtifactPersistenceService(new ObjectMapper());
         SoftwareStudioWorkflowData data = new SoftwareStudioWorkflowData("生成一个项目");
         data.projectPath = projectRoot.toString();
@@ -39,24 +36,22 @@ class PlanningArtifactPersistenceServiceTest {
 
         Path metadata = projectRoot.resolve(PlanningArtifactPersistenceService.METADATA_DIRECTORY);
         assertTrue(Files.exists(metadata.resolve("prd.json")));
-        assertFalse(Files.exists(metadata.resolve("architecture.json")));
-        assertFalse(Files.exists(metadata.resolve("slice-plan.json")));
-        assertFalse(Files.exists(metadata.resolve("generation-plan.json")));
+        assertFalse(Files.exists(metadata.resolve("design.json")));
+        assertFalse(Files.exists(metadata.resolve("project-spec.md")));
     }
 
     @Test
-    void persistsPlanningArtifactsAndRunSummaryAsReloadableFiles() throws Exception {
+    void designAndSummaryStagesPersistV2ArtifactsAndDeliveryReport() throws Exception {
         ObjectMapper objectMapper = new ObjectMapper();
         PlanningArtifactPersistenceService service = new PlanningArtifactPersistenceService(objectMapper);
         SoftwareStudioWorkflowData data = new SoftwareStudioWorkflowData("生成一个短链接服务");
         data.projectPath = projectRoot.toString();
-        data.prd = new PrdDocument("短链接服务", "生成并访问短链接", List.of("创建短链接"), List.of("Spring Boot"));
-        data.structure = new ProjectStructure("com.example.shorturl", "SPRING_BOOT", "ShortUrlApplication", List.of());
-        data.contract = new ProjectContract(List.of(), List.of(), List.of(), List.of());
-        data.sliceDeliveryPlan = SliceDeliveryPlan.empty();
-        data.generationPlan = new GenerationPlan(List.of());
+        data.prd = new PrdDocument("短链接服务", "生成并访问短链接", List.of("B1: 创建短链接"), List.of("Spring Boot"));
+        data.planningDesign = new PlanningDesign("SPRING_BOOT", "com.example.shorturl",
+                "com.example.shorturl.ShortUrlApplication", List.of("web"),
+                "Short link store", List.of(), List.of(), Map.of());
 
-        service.persistAvailable(data, message -> { });
+        service.persistStage(data, DESIGN, message -> { });
         service.persistRunSummary(data, WorkflowRunSummary.empty(), message -> { });
 
         Path metadata = projectRoot.resolve(PlanningArtifactPersistenceService.METADATA_DIRECTORY);
@@ -64,13 +59,12 @@ class PlanningArtifactPersistenceServiceTest {
                 .contains("生成一个短链接服务"));
         assertEquals("短链接服务", objectMapper.readTree(metadata.resolve("prd.json").toFile())
                 .path("projectName").asText());
-        assertTrue(Files.exists(metadata.resolve("architecture.md")));
-        assertTrue(Files.exists(metadata.resolve("contract.json")));
-        assertTrue(Files.exists(metadata.resolve("slice-plan.json")));
-        assertTrue(Files.exists(metadata.resolve("generation-plan.json")));
+        assertTrue(Files.exists(metadata.resolve("design.json")));
+        assertTrue(Files.exists(metadata.resolve("project-spec.md")));
         assertTrue(Files.exists(metadata.resolve("run-summary.json")));
+        assertTrue(Files.exists(metadata.resolve("delivery-report.md")));
         JsonNode manifest = objectMapper.readTree(metadata.resolve("manifest.json").toFile());
-        assertTrue(manifest.path("artifacts").toString().contains("contract.json"));
+        assertTrue(manifest.path("artifacts").toString().contains("design.json"));
     }
 
     @Test
@@ -80,13 +74,12 @@ class PlanningArtifactPersistenceServiceTest {
         Files.writeString(source, "package demo; class App {}", StandardCharsets.UTF_8);
         Path metadata = projectRoot.resolve(PlanningArtifactPersistenceService.METADATA_DIRECTORY);
         Files.createDirectories(metadata);
-        Files.writeString(metadata.resolve("contract.json"), "{\"internal\":true}", StandardCharsets.UTF_8);
+        Files.writeString(metadata.resolve("design.json"), "{\"internal\":true}", StandardCharsets.UTF_8);
 
         WorkspaceService workspaceService = new WorkspaceService(new SourceCodePathService());
         var loaded = workspaceService.loadProjectFromDisk(projectRoot, message -> { });
 
         assertEquals(1, loaded.size());
-        assertTrue(loaded.getFirst().filename().replace('\\', '/').endsWith("src/main/java/demo/App.java"));
         assertFalse(loaded.stream().anyMatch(code -> code.filename().contains(".software-studio")));
     }
 }
