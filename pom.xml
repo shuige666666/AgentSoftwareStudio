@@ -78,12 +78,6 @@
             <version>${jsoup.version}</version>
         </dependency>
 
-        <dependency>
-            <groupId>cn.hutool</groupId>
-            <artifactId>hutool-all</artifactId>
-            <version>5.8.26</version>
-        </dependency>
-
         <!--docker-->
         <dependency>
             <groupId>com.github.docker-java</groupId>

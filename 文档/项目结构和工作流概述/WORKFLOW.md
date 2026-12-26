@@ -1,59 +1,44 @@
-# 软件生成工作流
+# 软件生成工作流（V2 极简直线主链）
 
-> 源码核对：2026-09-16，分支 `improve2-realTools-fail`，HEAD `b26efe3`。本文描述该版本已接入的主链，未重新运行生成或构建；重构目标另见[重构总览与问题诊断](../生成质量重构/00-重构总览与问题诊断.md)。
+> 源码核对：2026-12-27，分支 `improve2-realTools-fail`（方案 A V2 彻底换血完成版）。架构设计细节见[01 目标架构与核心设计](../生成质量重构/01-目标架构与核心设计.md)。
 >
 > [文档导航](../README.md) · [项目结构与包边界](./PROJECT_STRUCTURE.md)
 
 ## 主流程概览
 
-当前入口是 [SoftwareStudioWorkflowService.generateProjectWithResult](../../src/main/java/com/core/multiAgentSoftwareStudio/Service/Workflow/SoftwareStudioWorkflowService.java)，在 Java 方法中顺序调用服务，不通过 LangGraph4j 图执行这条主链。项目保留了部分旧节点及模型调用封装，类名中含 Node 或 LangGraph 不代表它仍是当前主流程调度器。
+当前主入口为 [SoftwareStudioWorkflowService.generateProjectWithResult](../../src/main/java/com/core/multiAgentSoftwareStudio/Service/Workflow/SoftwareStudioWorkflowService.java)，采用无切片、无里程碑状态机、无外层修复循环的极简直线主链：
 
 ```text
-用户请求
--> 需求分析形成 PRD
--> 初始化真实工作区，保存需求产物
--> 架构设计 -> 契约设计，逐步保存规划产物
--> 切片规划 -> 批次规划，保存计划并建立共享修复预算
--> 一个 IMPLEMENT 工具会话实现完整生产代码
--> 有候选文件时：平台补齐工程默认值，执行全项目编译与修复
--> 编译通过后：前端联调会话 -> 测试生成会话
--> 全项目编译、测试与最终契约检查，必要时进入工具驱动修复
--> 保存运行摘要，返回源码、项目路径、验证结果和用量
+用户需求
+-> 1. PlanningNodeService.requirements（PlanningAgent：保留原需求，产出带 B1/B2 标识的 PrdDocument）
+-> 2. PersistenceNodeService.initializeWorkspace & persist(REQUIREMENT)
+-> 3. PlanningNodeService.design（PlanningAgent：仅输出包根/依赖/领域摘要/公开 API 与页面契约，不再预猜内部类蓝图）
+-> 4. ProjectScaffoldService.bootstrap（按规划依赖自动预装 JPA/H2、Thymeleaf、WebSocket 并完成离线初始编译）
+-> 5. PersistenceNodeService.persist(DESIGN)（写入 design.json、紧凑 project-spec.md 与脚手架规格）
+-> 6. DevelopmentAgentRuntime（单模式连续会话：Append-Only 上下文 + 7 个零摩擦通用工具）
+      - 自由编码（write_file / edit_file）并通过 bash 在断网容器内跑局部 mvn 编译/单测
+      - 调用 finish（或纯文本尝试结束）-> 触发 ProjectVerificationService 权威三门禁验证
+      - 失败则回注精炼诊断在同一会话原地修复；通过即交付
+-> 7. 兜底验证与落盘：若会话因预算或停滞提前结束，对磁盘保留候选执行一次最终三门禁验收；保存 run-state.json、run-summary.json 与 delivery-report.md
+-> 8. 返回源码、项目路径、三门禁验证结果与缓存/Token 用量（SSE 推送完成事件并注册可选预览）
 ```
 
-切片和批次在此版本中用于上下文、预算估算及报告，不是“每批生成—每批验收”的执行边界。没有候选文件时跳过编译修复；外层编译修复未通过时不进入前端联调和测试生成。测试编写会话发生被捕获的运行时异常后，仍交由外层测试与修复处理已有候选。
+## 核心组件职责
 
-## 主要服务职责
+| 组件 | 当前主链中的职责 |
+| --- | --- |
+| `PlanningAgent` / `PlanningNodeService` | 两步轻量 JSON 规划（直连 `JsonPromptExecutor`）；强校验 `rootPackage`、`mainClassName` 归属、显式 HTTP 接口保留与 `B1/B2` 覆盖率 |
+| `ProjectScaffoldService` | 渲染 LF 换行 Spring Boot 3.2.4 模板，按规划依赖预装基础 starter 并在开发前真实编译通过 |
+| `ProjectSpecFormatter` | 渲染紧凑、字节稳定的 Markdown 项目规格作为开发会话固定消息 `[1]` |
+| `DevelopmentAgentRuntime` | 驱动单模式连续开发循环，支持单次超时重试、临近预算温和提醒和轻量只读/重复停滞保护；**无周期性 8 轮自动全量验证打断** |
+| `AgentContextManager` | 纯 Append-Only 前缀保护（未超 75% 逐字节不变）；超限触发 75%→55% 滞回压缩（先折旧写参数，再整轮归档），始终保护最近 4 轮完整交互 |
+| `WorkspaceTools` | 提供 7 个通用工具：`list_files`、`search_code`、`read_file`、`write_file`、`edit_file`（无哈希要求、兼容 CRLF/LF、批量原子）、`bash`（不泄露宿主机路径）、`finish` |
+| `ProjectVerificationService` | 在独立冻结快照上依次执行 **门禁 1（`mvn package` 打包）→ 门禁 2（`mvn test` + 实质业务测试核验）→ 门禁 3（断网容器内 Spring Boot 启动与 HTTP 冒烟）→ `BasicSanityChecker` → 可选 `BenchmarkBehaviorEvaluator`** |
+| `RunStateService` / `DevelopmentResumeService` | 基于 `.software-studio/run-state.json`、`design.json` 和磁盘源码实现轻量断点续接（`/projects/{projectId}/resume`）与基准规划重放 |
+| `ToolCallAuditService` / `LlmUsageMetricsService` | 逐条落盘 JSONL 工具审计，统计调用耗时、输入缓存命中 Token、未命中全价 Token 与远程缓存命中率 |
 
-| 服务 | 当前主链中的职责 |
-|---|---|
-| RequirementNodeService / ArchitectureNodeService / ContractNodeService | 分别形成 PRD、架构和契约，尚未合并为目标方案中的 PlanningAgent |
-| SlicePlanNodeService / BatchPlanNodeService | 形成规划上下文；不逐切片或逐批次调用独立生成与验收 |
-| PersistenceNodeService | 初始化工作区、保存规划产物、同步完整源码、保存运行摘要 |
-| BatchGenerationService | 将需求、结构、批次和契约组成完整项目目标，调用 IMPLEMENT 会话；不是逐批并发生成器 |
-| WorkspaceAgentRuntime / WorkspaceToolRegistry | 执行模型与真实工具循环，维护会话消息、工具结果及候选同步 |
-| FrontendReviewNodeService / TestGenerationNodeService | 在外层编译通过后依次联调前端、编写测试，当前仍是独立工作阶段 |
-| ToolDrivenRepairService | 在编译和测试阶段应用工程默认值、保存候选、执行沙箱验证并根据真实失败修复 |
-| RunJournalService / LlmUsageMetricsService | 汇总运行轨迹和用量，供返回结果及报告使用 |
+## 磁盘真相与产物目录
 
-旧文档中的 BatchValidationNodeService、VerificationNodeService、EvaluationNodeService 和 ProjectRepairService 不属于上述入口的当前调用链，不应照旧节点清单恢复调用。
-
-## 状态、文件与已保存产物
-
-工作流共享任务数据集中在 `SoftwareStudioWorkflowData`，包含需求、架构、契约、计划、项目路径、候选源码、验证结果及修复预算等。工具会话另有自己的消息历史，不能把任务对象等同于全部模型上下文。
-
-工作区在 PRD 之后就初始化，并非结束时才统一落盘。工具在真实项目中修改文件，运行时从磁盘同步源码集合；平台验证准备阶段也会将归一化后的完整候选写入同一工作区。操作内存源码集合时复用 `Service/Source`，不要以过期内存内容覆盖工具已经写入的文件。
-
-[PlanningArtifactPersistenceService](../../src/main/java/com/core/multiAgentSoftwareStudio/Service/Workspace/PlanningArtifactPersistenceService.java) 已将原始需求、PRD、架构、契约及切片／批次计划保存到生成项目的 `.software-studio/` 目录；部分规划同时有 JSON 与可读 Markdown。主流程正常进入收尾时保存 `project-profile.json` 和 `run-summary.json`。这不等于目标方案中的运行说明和交付报告已经全部完备，也不代表中断后已具备自动恢复能力。
-
-## 验证与修复边界
-
-当前 IMPLEMENT 目标仍要求只写生产代码、调用 compile_main，并通过 complete_stage 结束会话。即使会话未主动完成，只要保留候选，外层仍会尝试编译修复；因此不能把 Agent 的停止状态直接当成项目验证结果。
-
-[ToolDrivenRepairService](../../src/main/java/com/core/multiAgentSoftwareStudio/Service/Repair/ToolDrivenRepairService.java) 先通过 `compileAndRepair` 处理生产编译；后续 `testAndRepair` 对候选重新编译、执行全量已有测试，再进行最终契约／质量策略检查。编译、测试和契约修复共享同一 run 级预算，不按切片复制额度。现有检查通过也不能自动证明任意用户需求已全部实现。
-
-目标方案计划把开发、测试、联调和修复合入连续 DevelopmentAgent 会话，并引入新的 checkpoint 协议；这些内容属于[目标架构与核心设计](../生成质量重构/01-目标架构与核心设计.md)，不能写成当前已有行为。
-
-## 维护约定
-
-主链顺序、角色调用、持久化或结果判断发生变化时同步本文，并更新核对版本；单个方法内部调整不必扩写流程图。契约检查继续收口于 `Service/Contract`，指标采集属于观测层，前端流式页面不承担工作流决策。
+- 候选项目源码始终以磁盘目录为唯一真相（`.software-studio/`、`.git/`、`target/` 不计入候选业务源码）；
+- `.software-studio/` 自动保存：`user-request.md`、`prd.json/md`、`design.json/md`、`project-spec.md`、`scaffold-spec.json`、`scaffold-build.json`、`run-state.json`、`run-summary.json`、`delivery-report.md`、`manifest.json`；
+- 审计与权威验证快照独立保存在宿主机 `studio-run-logs/<projectId>/`（`tool-calls.jsonl` 与 `verifications/<uuid>/`），与交付产物解耦。
