@@ -85,10 +85,21 @@ public class DockerSandboxService {
      * 仅挂载当前项目和只读 Maven 仓库，创建断网、非 root 的持久开发容器。
      */
     public WorkspaceShell startWorkspaceShell(Path projectRoot) {
+        return startWorkspaceShell(projectRoot, true);
+    }
+
+    /**
+     * 仅挂载当前项目和只读 Maven 仓库，创建断网、非 root 的持久开发容器。
+     * @param clearTarget 为 true 时清理旧的 target/（避免脚手架 root 产物导致权限冲突）；
+     *                    在同一验证流水线的后续阶段（test / runtime smoke）传 false 以保留已打包 JAR。
+     */
+    public WorkspaceShell startWorkspaceShell(Path projectRoot, boolean clearTarget) {
         Path root = projectRoot.toAbsolutePath().normalize();
         if (!Files.isDirectory(root)) throw new IllegalArgumentException("Project workspace does not exist: " + root);
-        // 脚手架构建容器以 root 写出的 target 会阻止非 root Shell 编译；只清理可再生构建产物。
-        clearScaffoldTarget(root);
+        if (clearTarget) {
+            // 脚手架构建容器以 root 写出的 target 会阻止非 root Shell 编译；只清理可再生构建产物。
+            clearScaffoldTarget(root);
+        }
         String image = "maven:3.8.5-openjdk-17-slim";
         ensureImageExists(image);
         List<Bind> binds = new ArrayList<>();
@@ -270,11 +281,16 @@ public class DockerSandboxService {
         stopAndRemoveContainer(shell.containerId());
     }
 
-    /** 在断网开发容器中执行正式 Maven 命令，并返回完整日志供测试结果解析。 */
+    /** 在断网开发容器中执行正式 Maven 命令，并清理旧 target/。 */
     public SandboxExecutionResult runCheckpointMaven(Path source, String command) {
+        return runCheckpointMaven(source, command, true);
+    }
+
+    /** 在断网开发容器中执行正式 Maven 命令，并允许保留前序阶段已产出的 target/（JAR 与编译结果）。 */
+    public SandboxExecutionResult runCheckpointMaven(Path source, String command, boolean clearTarget) {
         WorkspaceShell shell = null;
         try {
-            shell = startWorkspaceShell(source);
+            shell = startWorkspaceShell(source, clearTarget);
             WorkspaceCommandResult result = runWorkspaceCommand(shell, command, "/workspace", 300_000);
             String output = Files.readString(Path.of(result.logPath()), StandardCharsets.UTF_8);
             SandboxExecutionResult execution = result.execution();
@@ -296,7 +312,8 @@ public class DockerSandboxService {
         String command = buildSpringBootSmokeCommand(probePaths);
         WorkspaceShell shell = null;
         try {
-            shell = startWorkspaceShell(source);
+            // 必须保留门禁 1 在 /workspace/target 中打出的可执行 JAR。
+            shell = startWorkspaceShell(source, false);
             WorkspaceCommandResult result = runWorkspaceCommand(shell, command, "/workspace", 90_000);
             String output = Files.readString(Path.of(result.logPath()), StandardCharsets.UTF_8);
             SandboxExecutionResult execution = result.execution();

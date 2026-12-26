@@ -113,4 +113,46 @@ class DockerWorkspaceShellSmokeTest {
         assertTrue(result.output().contains("BUILD SUCCESS"));
         assertTrue(Files.exists(root.resolve("target/classes/demo/Checkpoint.class")));
     }
+
+    /** 零 API 成本真容器验证门禁 3：真实打包 Spring Boot JAR 并在断网容器内起服 + Java 17 HTTP 探针。 */
+    @Test
+    void springBootRuntimeSmokeBootsAndProbesInsideIsolatedContainer() throws Exception {
+        String pom = new org.springframework.core.io.ClassPathResource("project-templates/java17-spring-boot/pom.xml")
+                .getContentAsString(StandardCharsets.UTF_8)
+                .replace("<groupId>com.example</groupId>", "<groupId>com.example.smoke</groupId>")
+                .replace("<artifactId>generated-application</artifactId>", "<artifactId>smoke-demo</artifactId>");
+        Files.writeString(root.resolve("pom.xml"), pom, StandardCharsets.UTF_8);
+        Path appFile = root.resolve("src/main/java/com/example/smoke/SmokeApp.java");
+        Files.createDirectories(appFile.getParent());
+        Files.writeString(appFile, """
+                package com.example.smoke;
+                import org.springframework.boot.SpringApplication;
+                import org.springframework.boot.autoconfigure.SpringBootApplication;
+                import org.springframework.web.bind.annotation.GetMapping;
+                import org.springframework.web.bind.annotation.RestController;
+
+                @SpringBootApplication
+                @RestController
+                public class SmokeApp {
+                    public static void main(String[] args) {
+                        SpringApplication.run(SmokeApp.class, args);
+                    }
+                    @GetMapping("/api/ping")
+                    public String ping() { return "pong"; }
+                }
+                """, StandardCharsets.UTF_8);
+        Path indexHtml = root.resolve("src/main/resources/static/index.html");
+        Files.createDirectories(indexHtml.getParent());
+        Files.writeString(indexHtml, "<html><body>Smoke OK</body></html>", StandardCharsets.UTF_8);
+
+        DockerSandboxService sandbox = new DockerSandboxService();
+        var pkg = sandbox.runCheckpointMaven(root, "mvn -o -B -ntp -DskipTests package");
+        assertTrue(pkg.completedSuccessfully(), "Package failed: " + pkg.output() + " " + pkg.infrastructureError());
+
+        var smoke = sandbox.runSpringBootSmoke(root, java.util.List.of("/", "/api/ping"));
+        assertTrue(smoke.completedSuccessfully(), "Smoke failed: " + smoke.output() + " " + smoke.infrastructureError());
+        assertTrue(smoke.output().contains("SMOKE_READY"), smoke.output());
+        assertTrue(smoke.output().contains("SMOKE_HTTP GET / -> 200"), smoke.output());
+        assertTrue(smoke.output().contains("SMOKE_HTTP GET /api/ping -> 200"), smoke.output());
+    }
 }

@@ -366,7 +366,9 @@ public class ProjectVerificationService {
                     ? "find . -name '*.java' > /tmp/sources.txt && javac -d /tmp/classes @/tmp/sources.txt"
                     : "echo 'Tests run: 1, Failures: 0, Errors: 0, Skipped: 0'";
         }
-        SandboxExecutionResult first = sandbox.runCheckpointMaven(workDir, command);
+        SandboxExecutionResult first = packagePhase
+                ? sandbox.runCheckpointMaven(workDir, command)
+                : sandbox.runCheckpointMaven(workDir, command, false);
         if (first.completedSuccessfully() || !needsOfflinePrefetch(first.output())) {
             return first;
         }
@@ -378,7 +380,9 @@ public class ProjectVerificationService {
                     safe(first.output()) + "\n" + safe(prefetch.output()),
                     first.durationMillis() + prefetch.durationMillis(), false, prefetch.infrastructureError());
         }
-        return sandbox.runCheckpointMaven(workDir, command);
+        return packagePhase
+                ? sandbox.runCheckpointMaven(workDir, command)
+                : sandbox.runCheckpointMaven(workDir, command, false);
     }
 
     private boolean needsOfflinePrefetch(String output) {

@@ -122,7 +122,7 @@ class ProjectVerificationServiceTest {
         DockerSandboxService sandbox = mock(DockerSandboxService.class);
         when(sandbox.runCheckpointMaven(any(), eq("mvn -o -B -ntp -DskipTests package")))
                 .thenReturn(new SandboxExecutionResult("package", 0, "BUILD SUCCESS", 100, false, null));
-        when(sandbox.runCheckpointMaven(any(), eq("mvn -o -B -ntp test")))
+        when(sandbox.runCheckpointMaven(any(), eq("mvn -o -B -ntp test"), eq(false)))
                 .thenReturn(new SandboxExecutionResult("test", 0,
                         "Tests run: 2, Failures: 0, Errors: 0, Skipped: 0\nBUILD SUCCESS", 100, false, null));
         when(sandbox.runSpringBootSmoke(any(), any())).thenReturn(smokePasses
