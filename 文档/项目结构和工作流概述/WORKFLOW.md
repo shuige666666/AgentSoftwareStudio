@@ -1,6 +1,6 @@
 # 软件生成工作流
 
-> 源码核对：2026-09-16，分支 `improve2-realTools-fail`，HEAD `b26efe3`。本文描述该版本已接入的主链，未重新运行生成或构建；重构目标另见[方案总览](../SoftwareStudio-5生成质量缺陷与开源方案对比重构建议-20260819.md)。
+> 源码核对：2026-09-16，分支 `improve2-realTools-fail`，HEAD `b26efe3`。本文描述该版本已接入的主链，未重新运行生成或构建；重构目标另见[重构总览与问题诊断](../生成质量重构/00-重构总览与问题诊断.md)。
 >
 > [文档导航](../README.md) · [项目结构与包边界](./PROJECT_STRUCTURE.md)
 
@@ -52,7 +52,7 @@
 
 [ToolDrivenRepairService](../../src/main/java/com/core/multiAgentSoftwareStudio/Service/Repair/ToolDrivenRepairService.java) 先通过 `compileAndRepair` 处理生产编译；后续 `testAndRepair` 对候选重新编译、执行全量已有测试，再进行最终契约／质量策略检查。编译、测试和契约修复共享同一 run 级预算，不按切片复制额度。现有检查通过也不能自动证明任意用户需求已全部实现。
 
-目标方案计划把开发、测试、联调和修复合入连续 DevelopmentAgent 会话，并引入新的 checkpoint 协议；这些内容属于[待实施设计](../生成质量重构/02-目标架构与设计约定.md#section-3-1)，不能写成当前已有行为。
+目标方案计划把开发、测试、联调和修复合入连续 DevelopmentAgent 会话，并引入新的 checkpoint 协议；这些内容属于[目标架构与核心设计](../生成质量重构/01-目标架构与核心设计.md)，不能写成当前已有行为。
 
 ## 维护约定
 
