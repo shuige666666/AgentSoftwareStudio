@@ -106,30 +106,24 @@ public class WorkspaceCheckpointService {
     /** 会话异常或达到轮次上限时，仍对保留的候选执行一次最终独立验收。 */
     public CheckpointResult verifyCandidate(com.core.multiAgentSoftwareStudio.Service.Workflow.SoftwareStudioWorkflowData data,
                                             Consumer<String> logger) {
-        WorkspaceAgentSession session = new WorkspaceAgentSession(Path.of(data.projectPath),
-                WorkspaceAgentMode.DEVELOPMENT, data, logger, Map.of(), Set.of());
-        CheckpointResult result = verify(session, "final", "Final verification after development session stopped");
-        try {
-            // 只给仍与受检快照一致的候选补存诊断；不恢复验证通过状态或自动接受任务。
-            if (result.sourceHash().equals(fingerprint(session.projectRoot()))) {
-                WorkspaceDevelopmentContext.saveFinalVerification(session, result,
-                        WorkspaceToolRegistry.snapshot(session.projectRoot()));
-            }
-        } catch (Exception e) {
-            session.logger().accept("   Unable to save final verification for resume: " + e.getMessage());
-        }
-        return result;
+        DevelopmentSession session = new DevelopmentSession(Path.of(data.projectPath), data, logger);
+        return verify(session, "final", "Final verification after development session stopped");
+    }
+
+    /** V2 finish 工具统一调用的权威最终快照验收入口。 */
+    public CheckpointResult verifyFinal(DevelopmentSession session, String summary) {
+        return verify(session, "final", summary, null);
     }
 
     /**
      * progress 只检查构建与已有测试；final 再检查契约及交付说明，仅最终通过允许结束开发。
      */
-    public CheckpointResult verify(WorkspaceAgentSession session, String scope, String summary) {
+    public CheckpointResult verify(DevelopmentSession session, String scope, String summary) {
         return verify(session, scope, summary, null);
     }
 
     /** 里程碑 progress 额外检查此前已接受能力和当前能力的公开契约。 */
-    public CheckpointResult verify(WorkspaceAgentSession session, String scope, String summary,
+    public CheckpointResult verify(DevelopmentSession session, String scope, String summary,
                                    ProjectContract progressContract) {
         if (!"progress".equals(scope) && !"final".equals(scope)) {
             throw new IllegalArgumentException("Checkpoint scope must be progress or final");
@@ -234,7 +228,7 @@ public class WorkspaceCheckpointService {
                 session.workflowData().validationWarnings.add("Public behavior check " + checkId + ": "
                         + behavior.status() + "; sourceHash=" + hash + "; see " + reportDirectory.resolve("behavior.json"));
             }
-            session.recordCheckpoint(hash, passed, finalScope);
+            session.recordCheckpoint(hash, passed, passed ? "" : String.join("\n", blockers));
             session.workflowData().success = allowCompletion;
             if (finalScope) session.workflowData().finalVerificationStarted = true;
             String status = passed ? "PASSED"
@@ -296,71 +290,7 @@ public class WorkspaceCheckpointService {
         return "";
     }
 
-    /** 核对最近接受的快照哈希后恢复受管源码；先备份当前候选，不触碰平台元数据。 */
-    public RestoreResult restoreLatestAccepted(WorkspaceAgentSession session) {
-        DevelopmentMilestoneState state = session.workflowData().milestoneState;
-        DevelopmentMilestoneState.Task accepted = state == null ? null : state.lastAccepted();
-        if (accepted == null) throw new IllegalStateException("No accepted milestone checkpoint");
-        session.closeShell(sandbox);
-        Path root = session.projectRoot();
-        Path source = verifiedAcceptedSnapshot(root, accepted);
-        Path backup = Path.of("studio-run-logs", root.getFileName().toString(), "rollback-candidates",
-                UUID.randomUUID().toString(), "source").toAbsolutePath().normalize();
-        try {
-            Files.createDirectories(backup);
-            copyCandidate(root, backup);
-            List<Path> savedFiles;
-            try (Stream<Path> stream = Files.walk(source)) {
-                List<Path> entries = stream.toList();
-                rejectCandidateLinks(source, entries);
-                savedFiles = entries.stream().filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
-                        .filter(path -> included(source.relativize(path))).toList();
-            }
-            Set<Path> savedPaths = savedFiles.stream().map(source::relativize)
-                    .collect(java.util.stream.Collectors.toSet());
-            List<Path> currentFiles;
-            try (Stream<Path> stream = Files.walk(root)) {
-                List<Path> entries = stream.toList();
-                rejectCandidateLinks(root, entries);
-                currentFiles = entries.stream().filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
-                        .filter(path -> included(root.relativize(path))).toList();
-            }
-            List<String> changed = new java.util.ArrayList<>();
-            // 恢复受管文件集合；元数据、日志、缓存及构建产物均留在原处。
-            for (Path file : currentFiles) {
-                Path relative = root.relativize(file);
-                if (!savedPaths.contains(relative)) {
-                    Files.delete(file);
-                    changed.add(relative.toString().replace('\\', '/'));
-                }
-            }
-            for (Path file : savedFiles) {
-                Path relative = source.relativize(file);
-                Path destination = root.resolve(relative).normalize();
-                if (!destination.startsWith(root)) throw new IOException("Restore path escapes project workspace");
-                Files.createDirectories(destination.getParent());
-                Files.copy(file, destination, StandardCopyOption.REPLACE_EXISTING);
-                changed.add(relative.toString().replace('\\', '/'));
-            }
-            if (!fingerprint(root).equals(accepted.sourceHash())) {
-                throw new IOException("Restored candidate differs from accepted checkpoint");
-            }
-            changed.forEach(session::recordWrite);
-            session.workflowData().codes = workspace.loadProjectFromDisk(root, message -> { });
-            session.workflowData().verificationResult = VerificationResult.empty();
-            session.workflowData().qualityPolicyResult = ProjectQualityPolicyResult.empty();
-            session.workflowData().lastCheckpointHash = null;
-            session.workflowData().lastCheckpointSnapshotPath = null;
-            session.workflowData().lastCheckpointReportPath = null;
-            session.workflowData().success = false;
-            return new RestoreResult(accepted.id(), accepted.sourceHash(), backup.toString(),
-                    List.copyOf(changed));
-        } catch (IOException e) {
-            throw new IllegalStateException("Unable to restore accepted checkpoint; candidate backup is " + backup, e);
-        }
-    }
-
-    /** 续接和回滚都先核对快照归属、真实路径及源码哈希。 */
+    /** 续接前先核对快照归属、真实路径及源码哈希。 */
     public Path verifiedAcceptedSnapshot(Path projectRoot, DevelopmentMilestoneState.Task accepted) {
         if (accepted == null || accepted.snapshotPath().isBlank() || accepted.sourceHash().isBlank()) {
             throw new IllegalStateException("Accepted milestone has no verified source snapshot");

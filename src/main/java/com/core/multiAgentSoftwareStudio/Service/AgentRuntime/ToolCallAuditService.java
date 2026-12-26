@@ -46,7 +46,7 @@ public class ToolCallAuditService {
      * 创建独立会话标识并只记录一次完整系统指令和阶段目标，避免每轮重复整段历史。
      */
     public ToolCallAuditSession startSession(
-            WorkspaceAgentSession workspaceSession,
+            DevelopmentSession workspaceSession,
             String systemPrompt,
             String objective,
             int maxModelTurns,
@@ -56,8 +56,7 @@ public class ToolCallAuditService {
         }
         String projectKey = safeSegment(workspaceSession.projectRoot().getFileName().toString());
         String timestamp = OffsetDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS"));
-        String sessionId = workspaceSession.mode().name().toLowerCase(Locale.ROOT)
-                + "-" + timestamp + "-" + UUID.randomUUID().toString().substring(0, 8);
+        String sessionId = "development-" + timestamp + "-" + UUID.randomUUID().toString().substring(0, 8);
         Path logPath = Path.of(config.getRootDirectory()).toAbsolutePath().normalize()
                 .resolve(projectKey).resolve("tool-calls.jsonl");
         ToolCallAuditSession auditSession = new ToolCallAuditSession(sessionId, logPath, true);
@@ -67,8 +66,6 @@ public class ToolCallAuditService {
         putLimited(event, "objective", redactText(objective), config.getMaxPromptChars());
         event.put("maxModelTurns", maxModelTurns);
         event.put("maxToolCalls", maxToolCalls);
-        ArrayNode writePaths = event.putArray("allowedWritePaths");
-        workspaceSession.allowedWritePaths().forEach(writePaths::add);
         append(auditSession, workspaceSession, event);
         workspaceSession.logger().accept("   Tool audit log: " + logPath + ".");
         return auditSession;
@@ -76,7 +73,7 @@ public class ToolCallAuditService {
 
     public void recordModelTurn(
             ToolCallAuditSession auditSession,
-            WorkspaceAgentSession workspaceSession,
+            DevelopmentSession workspaceSession,
             int turn) {
         ObjectNode event = baseEvent(auditSession, workspaceSession, "MODEL_TURN_STARTED");
         event.put("modelTurn", turn);
@@ -98,7 +95,7 @@ public class ToolCallAuditService {
 
     /** 记录超时等失败请求的轮次和耗时，便于与该轮输入规模对应。 */
     public void recordModelFailure(ToolCallAuditSession auditSession,
-                                   WorkspaceAgentSession workspaceSession,
+                                   DevelopmentSession workspaceSession,
                                    boolean timedOut, long durationMillis) {
         ObjectNode event = baseEvent(auditSession, workspaceSession, "MODEL_CALL_FAILED");
         event.put("modelTurn", workspaceSession.modelTurns());
@@ -109,7 +106,7 @@ public class ToolCallAuditService {
 
     public void recordModelResponse(
             ToolCallAuditSession auditSession,
-            WorkspaceAgentSession workspaceSession,
+            DevelopmentSession workspaceSession,
             ToolModelResponse response,
             long durationMillis) {
         ObjectNode event = baseEvent(auditSession, workspaceSession, "MODEL_RESPONSE");
@@ -129,7 +126,7 @@ public class ToolCallAuditService {
 
     public void recordToolRequested(
             ToolCallAuditSession auditSession,
-            WorkspaceAgentSession workspaceSession,
+            DevelopmentSession workspaceSession,
             ToolCall call) {
         ObjectNode event = baseEvent(auditSession, workspaceSession, "TOOL_REQUESTED");
         event.put("modelTurn", workspaceSession.modelTurns());
@@ -142,7 +139,7 @@ public class ToolCallAuditService {
 
     public void recordToolCompleted(
             ToolCallAuditSession auditSession,
-            WorkspaceAgentSession workspaceSession,
+            DevelopmentSession workspaceSession,
             ToolCall call,
             String result,
             long durationMillis) {
@@ -161,8 +158,8 @@ public class ToolCallAuditService {
      */
     public void recordContextCompacted(
             ToolCallAuditSession auditSession,
-            WorkspaceAgentSession workspaceSession,
-            WorkspaceAgentContextCompactor.Result result) {
+            DevelopmentSession workspaceSession,
+            AgentContextManager.CompactionResult result) {
         if (result == null || !result.compacted()) {
             return;
         }
@@ -180,7 +177,7 @@ public class ToolCallAuditService {
 
     /** 保存实际交付模型的重复失败提示，便于区分提示已接入与修复效果已发生。 */
     public void recordRuntimeGuidance(ToolCallAuditSession auditSession,
-                                      WorkspaceAgentSession workspaceSession, String guidance) {
+                                      DevelopmentSession workspaceSession, String guidance) {
         ObjectNode event = baseEvent(auditSession, workspaceSession, "RUNTIME_GUIDANCE");
         event.put("modelTurn", workspaceSession.modelTurns());
         putLimited(event, "guidance", redactText(guidance), config.getMaxResultChars());
@@ -192,7 +189,7 @@ public class ToolCallAuditService {
      */
     public void finishSession(
             ToolCallAuditSession auditSession,
-            WorkspaceAgentSession workspaceSession,
+            DevelopmentSession workspaceSession,
             WorkspaceAgentStopReason stopReason,
             List<String> changedFiles,
             String message) {
@@ -209,13 +206,13 @@ public class ToolCallAuditService {
 
     private ObjectNode baseEvent(
             ToolCallAuditSession auditSession,
-            WorkspaceAgentSession workspaceSession,
+            DevelopmentSession workspaceSession,
             String type) {
         ObjectNode event = objectMapper.createObjectNode();
         event.put("timestamp", OffsetDateTime.now().toString());
         event.put("event", type);
         event.put("sessionId", auditSession == null ? "" : auditSession.sessionId());
-        event.put("mode", workspaceSession.mode().name());
+        event.put("mode", "DEVELOPMENT");
         event.put("projectPath", workspaceSession.projectRoot().toString());
         return event;
     }
@@ -279,7 +276,7 @@ public class ToolCallAuditService {
      */
     private synchronized void append(
             ToolCallAuditSession auditSession,
-            WorkspaceAgentSession workspaceSession,
+            DevelopmentSession workspaceSession,
             ObjectNode event) {
         if (auditSession == null || !auditSession.enabled() || auditSession.logPath() == null) {
             return;

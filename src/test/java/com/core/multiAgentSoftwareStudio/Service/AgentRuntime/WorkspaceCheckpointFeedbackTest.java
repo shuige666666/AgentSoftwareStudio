@@ -90,41 +90,4 @@ class WorkspaceCheckpointFeedbackTest {
         assertEquals(3, result.findings().size());
         assertEquals("passing-html".repeat(100), result.findings().getFirst().evidence());
     }
-
-    /** checkpoint 结果必须同步更新同版本编译/测试/契约标志，并在后续写入后失效。 */
-    @Test
-    void recordSyncsCurrentVerificationFlagsAndResetsOnWrite() {
-        var session = new WorkspaceAgentSession(java.nio.file.Path.of("."), WorkspaceAgentMode.DEVELOPMENT,
-                new com.core.multiAgentSoftwareStudio.Service.Workflow.SoftwareStudioWorkflowData("demo"),
-                null, java.util.Map.of(), java.util.Set.of());
-        var passedBuild = new com.core.multiAgentSoftwareStudio.Model.Workflow.VerificationStepResult(
-                com.core.multiAgentSoftwareStudio.Model.Workflow.VerificationStage.BUILD,
-                com.core.multiAgentSoftwareStudio.Model.Workflow.VerificationStatus.PASSED,
-                com.core.multiAgentSoftwareStudio.Model.Workflow.FailureKind.NONE, "mvn compile", 0, 1,
-                com.core.multiAgentSoftwareStudio.Model.Workflow.TestSummary.empty(), "OK");
-        var passedTest = new com.core.multiAgentSoftwareStudio.Model.Workflow.VerificationStepResult(
-                com.core.multiAgentSoftwareStudio.Model.Workflow.VerificationStage.TEST,
-                com.core.multiAgentSoftwareStudio.Model.Workflow.VerificationStatus.PASSED,
-                com.core.multiAgentSoftwareStudio.Model.Workflow.FailureKind.NONE, "mvn test", 0, 1,
-                new com.core.multiAgentSoftwareStudio.Model.Workflow.TestSummary(3, 0, 0, 0, true), "OK");
-
-        var progress = new WorkspaceCheckpointService.CheckpointResult("progress", "PASSED", "h1", "s", "r",
-                passedBuild, passedTest, false, List.of(), "", false, false);
-        WorkspaceCheckpointFeedback.record(session, progress);
-        assertTrue(session.compileCurrent());
-        assertTrue(session.testsCurrent());
-        assertFalse(session.contractCurrent());
-
-        var finalOk = new WorkspaceCheckpointService.CheckpointResult("final", "PASSED", "h1", "s", "r",
-                passedBuild, passedTest, true, List.of(), "", true, true);
-        WorkspaceCheckpointFeedback.record(session, finalOk);
-        assertTrue(session.compileCurrent());
-        assertTrue(session.testsCurrent());
-        assertTrue(session.contractCurrent());
-
-        session.recordWrite("src/main/java/Demo.java");
-        assertFalse(session.compileCurrent());
-        assertFalse(session.testsCurrent());
-        assertFalse(session.contractCurrent());
-    }
 }

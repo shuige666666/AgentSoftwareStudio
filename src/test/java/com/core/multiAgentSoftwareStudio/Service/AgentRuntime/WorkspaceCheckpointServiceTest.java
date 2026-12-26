@@ -59,8 +59,7 @@ class WorkspaceCheckpointServiceTest {
         when(profiles.evaluate(any(), any(), any(), any())).thenReturn(ProjectQualityPolicyResult.empty());
         var data = new SoftwareStudioWorkflowData("demo");
         data.projectProfile = ProjectProfile.java17SpringBoot();
-        var session = new WorkspaceAgentSession(root, WorkspaceAgentMode.DEVELOPMENT,
-                data, ignored -> {}, Map.of(), Set.of());
+        var session = new DevelopmentSession(root, data, ignored -> {});
         var service = new WorkspaceCheckpointService(sandbox, new VerificationResultService(), profiles,
                 new WorkspaceService(new SourceCodePathService()), new RunJournalService(), new ObjectMapper());
         assertTrue(service.verify(session, "final", "installed Maven").allowCompletion());
@@ -106,7 +105,7 @@ class WorkspaceCheckpointServiceTest {
         data.projectProfile = ProjectProfile.java17SpringBoot();
         data.developmentModelTurnsUsed = 15;
         data.developmentToolCallsUsed = 15;
-        var session = new WorkspaceAgentSession(root, WorkspaceAgentMode.DEVELOPMENT, data, message -> { }, Map.of(), Set.of());
+        var session = new DevelopmentSession(root, data, message -> { });
         var service = new WorkspaceCheckpointService(sandbox, new VerificationResultService(), profiles,
                 new WorkspaceService(new SourceCodePathService()), new RunJournalService(), new ObjectMapper());
 
@@ -121,7 +120,7 @@ class WorkspaceCheckpointServiceTest {
         assertTrue(missing.contractBlockers().isEmpty());
         assertTrue(missing.reusedVerification());
         assertTrue(WorkspaceCheckpointFeedback.failureSummary(missing).contains("README.md is missing or blank"));
-        assertFalse(session.finalCheckpointPassed());
+        assertFalse(session.lastCheckpointPassed());
         assertFalse(data.success);
 
         Files.writeString(root.resolve("README.md"), " \n\t", StandardCharsets.UTF_8);
@@ -132,7 +131,7 @@ class WorkspaceCheckpointServiceTest {
         var documented = service.verify(session, "final", "documented");
         assertTrue(documented.allowCompletion());
         assertNotEquals(blank.sourceHash(), documented.sourceHash());
-        assertTrue(session.finalCheckpointPassed());
+        assertTrue(session.lastCheckpointPassed());
         assertEquals(15, data.developmentModelTurnsUsed);
         assertEquals(15, data.developmentToolCallsUsed);
     }
@@ -167,7 +166,7 @@ class WorkspaceCheckpointServiceTest {
         data.projectProfile = ProjectProfile.java17SpringBoot();
         data.behaviorCheckId = "url-shortener-behavior-v1";
         data.contract = new ProjectContract(List.of(), List.of(), List.of(), List.of());
-        var session = new WorkspaceAgentSession(root, WorkspaceAgentMode.DEVELOPMENT, data, ignored -> {}, Map.of(), Set.of());
+        var session = new DevelopmentSession(root, data, ignored -> {});
         var service = new WorkspaceCheckpointService(sandbox, new VerificationResultService(), profiles,
                 new WorkspaceService(new SourceCodePathService()), new RunJournalService(), new ObjectMapper(), behavior);
         var progress = service.verify(session, "progress", "mid-development");
@@ -212,7 +211,7 @@ class WorkspaceCheckpointServiceTest {
         data.projectPath = root.toString();
         data.projectProfile = ProjectProfile.java17SpringBoot();
         data.behaviorCheckId = "poll-system-behavior-v1";
-        var session = new WorkspaceAgentSession(root, WorkspaceAgentMode.DEVELOPMENT, data, ignored -> {}, Map.of(), Set.of());
+        var session = new DevelopmentSession(root, data, ignored -> {});
         var service = new WorkspaceCheckpointService(sandbox, new VerificationResultService(), mock(ProjectProfileService.class),
                 new WorkspaceService(new SourceCodePathService()), new RunJournalService(), new ObjectMapper(), behavior);
         var result = service.verify(session, "final", "ready");
@@ -252,8 +251,7 @@ class WorkspaceCheckpointServiceTest {
         var data = new SoftwareStudioWorkflowData("demo");
         data.projectPath = root.toString();
         data.projectProfile = ProjectProfile.java17SpringBoot();
-        var session = new WorkspaceAgentSession(root, WorkspaceAgentMode.DEVELOPMENT,
-                data, message -> { }, Map.of(), Set.of());
+        var session = new DevelopmentSession(root, data, message -> { });
         var service = new WorkspaceCheckpointService(sandbox, new VerificationResultService(),
                 mock(ProjectProfileService.class), new WorkspaceService(new SourceCodePathService()),
                 new RunJournalService(), new ObjectMapper());
@@ -299,8 +297,7 @@ class WorkspaceCheckpointServiceTest {
         data.projectProfile = ProjectProfile.java17SpringBoot();
         data.structure = new ProjectStructure("demo", "SPRING_BOOT", "demo.Demo", List.of());
         data.contract = new ProjectContract(List.of(), List.of(), List.of(), List.of());
-        WorkspaceAgentSession session = new WorkspaceAgentSession(root, WorkspaceAgentMode.DEVELOPMENT,
-                data, message -> { }, Map.of(), Set.of());
+        DevelopmentSession session = new DevelopmentSession(root, data, message -> { });
 
         var progress = service.verify(session, "progress", "first implementation");
         assertEquals("PASSED", progress.status());
@@ -338,8 +335,7 @@ class WorkspaceCheckpointServiceTest {
         data.projectPath = root.toString();
         data.projectProfile = ProjectProfile.java17SpringBoot();
         data.contract = new ProjectContract(List.of(), List.of(), List.of(), List.of());
-        var session = new WorkspaceAgentSession(root, WorkspaceAgentMode.DEVELOPMENT,
-                data, message -> { }, Map.of(), Set.of());
+        var session = new DevelopmentSession(root, data, message -> { });
         var service = new WorkspaceCheckpointService(sandbox, new VerificationResultService(),
                 profiles, new WorkspaceService(new SourceCodePathService()),
                 new RunJournalService(), new ObjectMapper());
@@ -366,8 +362,7 @@ class WorkspaceCheckpointServiceTest {
         var data = new SoftwareStudioWorkflowData("demo");
         data.projectPath = root.toString();
         data.projectProfile = ProjectProfile.java17SpringBoot();
-        var session = new WorkspaceAgentSession(root, WorkspaceAgentMode.DEVELOPMENT,
-                data, message -> { }, Map.of(), Set.of());
+        var session = new DevelopmentSession(root, data, message -> { });
         var service = new WorkspaceCheckpointService(sandbox, new VerificationResultService(),
                 mock(ProjectProfileService.class), new WorkspaceService(new SourceCodePathService()),
                 new RunJournalService(), new ObjectMapper());
@@ -376,7 +371,7 @@ class WorkspaceCheckpointServiceTest {
 
         assertEquals("FAILED", result.status());
         assertFalse(result.allowCompletion());
-        assertFalse(session.finalCheckpointPassed());
+        assertFalse(session.lastCheckpointPassed());
         assertFalse(data.success);
     }
 
@@ -403,8 +398,7 @@ class WorkspaceCheckpointServiceTest {
         data.projectPath = root.toString();
         data.projectProfile = ProjectProfile.java17SpringBoot();
         data.contract = new ProjectContract(List.of(), List.of(), List.of(), List.of());
-        var session = new WorkspaceAgentSession(root, WorkspaceAgentMode.DEVELOPMENT,
-                data, message -> { }, Map.of(), Set.of());
+        var session = new DevelopmentSession(root, data, message -> { });
         var service = new WorkspaceCheckpointService(sandbox, new VerificationResultService(),
                 profiles, new WorkspaceService(new SourceCodePathService()),
                 new RunJournalService(), new ObjectMapper());
@@ -428,8 +422,7 @@ class WorkspaceCheckpointServiceTest {
         var data = new SoftwareStudioWorkflowData("demo");
         data.projectPath = root.toString();
         data.projectProfile = ProjectProfile.java17SpringBoot();
-        var session = new WorkspaceAgentSession(root, WorkspaceAgentMode.DEVELOPMENT,
-                data, message -> { }, Map.of(), Set.of());
+        var session = new DevelopmentSession(root, data, message -> { });
         var service = new WorkspaceCheckpointService(sandbox, new VerificationResultService(),
                 mock(ProjectProfileService.class), new WorkspaceService(new SourceCodePathService()),
                 new RunJournalService(), new ObjectMapper());
@@ -455,8 +448,7 @@ class WorkspaceCheckpointServiceTest {
         var data = new SoftwareStudioWorkflowData("demo");
         data.projectPath = root.toString();
         data.projectProfile = ProjectProfile.java17SpringBoot();
-        var session = new WorkspaceAgentSession(root, WorkspaceAgentMode.DEVELOPMENT,
-                data, message -> { }, Map.of(), Set.of());
+        var session = new DevelopmentSession(root, data, message -> { });
         var service = new WorkspaceCheckpointService(sandbox, new VerificationResultService(),
                 mock(ProjectProfileService.class), new WorkspaceService(new SourceCodePathService()),
                 new RunJournalService(), new ObjectMapper());
@@ -465,46 +457,5 @@ class WorkspaceCheckpointServiceTest {
 
         assertEquals("BLOCKED", result.status());
         assertFalse(result.allowCompletion());
-    }
-
-    /** 回滚只恢复已验收源码，当前候选先备份，平台规划文件保持原样。 */
-    @Test
-    void restoresLatestAcceptedSourceWithoutTouchingMetadata() throws Exception {
-        Path source = root.resolve("src/main/java/demo/Demo.java");
-        Files.createDirectories(source.getParent());
-        Files.writeString(source, "class Demo {}\n");
-        Path metadata = root.resolve(".software-studio/plan.md");
-        Files.createDirectories(metadata.getParent());
-        Files.writeString(metadata, "original plan");
-        DockerSandboxService sandbox = mock(DockerSandboxService.class);
-        when(sandbox.runCheckpointMaven(any(), eq("mvn -o -B -ntp -DskipTests compile")))
-                .thenReturn(new SandboxExecutionResult("mvn compile", 0, "BUILD SUCCESS", 10, false, null));
-        when(sandbox.runCheckpointMaven(any(), eq("mvn -o -B -ntp test")))
-                .thenReturn(new SandboxExecutionResult("mvn test", 0,
-                        "Tests run: 1, Failures: 0, Errors: 0, Skipped: 0", 20, false, null));
-        var data = new SoftwareStudioWorkflowData("demo");
-        data.projectPath = root.toString();
-        data.projectProfile = ProjectProfile.java17SpringBoot();
-        var session = new WorkspaceAgentSession(root, WorkspaceAgentMode.DEVELOPMENT,
-                data, message -> { }, Map.of(), Set.of());
-        var service = new WorkspaceCheckpointService(sandbox, new VerificationResultService(),
-                mock(ProjectProfileService.class), new WorkspaceService(new SourceCodePathService()),
-                new RunJournalService(), new ObjectMapper());
-        var accepted = service.verify(session, "progress", "first capability");
-        data.milestoneState = new DevelopmentMilestoneState(1, List.of(
-                new DevelopmentMilestoneState.Task("first", "first", List.of(), true,
-                        accepted.sourceHash(), accepted.snapshotPath(), accepted.reportPath())), 0, 0, "");
-        Files.writeString(source, "class Demo { int unfinished; }\n");
-        Path extra = root.resolve("src/main/java/demo/Extra.java");
-        Files.writeString(extra, "class Extra {}\n");
-
-        var restored = service.restoreLatestAccepted(session);
-
-        assertEquals("class Demo {}\n", Files.readString(source));
-        assertFalse(Files.exists(extra));
-        assertEquals("original plan", Files.readString(metadata));
-        assertEquals("class Demo { int unfinished; }\n", Files.readString(
-                Path.of(restored.backupPath()).resolve("src/main/java/demo/Demo.java")));
-        assertEquals(accepted.sourceHash(), restored.restoredHash());
     }
 }

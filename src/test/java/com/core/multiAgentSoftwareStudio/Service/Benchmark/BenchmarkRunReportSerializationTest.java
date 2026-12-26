@@ -100,7 +100,7 @@ class BenchmarkRunReportSerializationTest {
                 assignment.agent().equals("PlanningAgent")
                         && assignment.modelRef().equals(AiConfig.LOGIC_MODEL_BEAN_NAME)));
         assertTrue(assignments.stream().anyMatch(assignment ->
-                assignment.agent().equals("WorkspaceAgentRuntime")
+                assignment.agent().equals("DevelopmentAgentRuntime")
                         && assignment.modelRef().equals(AiConfig.CODER_MODEL_BEAN_NAME)));
         assertTrue(assignments.stream().allMatch(assignment ->
                 assignment.modelRef().equals(AiConfig.CODER_MODEL_BEAN_NAME)

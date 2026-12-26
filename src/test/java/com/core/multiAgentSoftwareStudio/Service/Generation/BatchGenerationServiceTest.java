@@ -6,8 +6,8 @@ import com.core.multiAgentSoftwareStudio.Model.Generation.DeliverySlice;
 import com.core.multiAgentSoftwareStudio.Model.Generation.FileBlueprint;
 import com.core.multiAgentSoftwareStudio.Model.Generation.SliceDeliveryPlan;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.DevelopmentMilestoneState;
+import com.core.multiAgentSoftwareStudio.Service.AgentRuntime.DevelopmentAgentRuntime;
 import com.core.multiAgentSoftwareStudio.Service.AgentRuntime.WorkspaceAgentRunResult;
-import com.core.multiAgentSoftwareStudio.Service.AgentRuntime.WorkspaceAgentRuntime;
 import com.core.multiAgentSoftwareStudio.Service.Workflow.SoftwareStudioWorkflowData;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -28,8 +28,8 @@ class BatchGenerationServiceTest {
     /** 真实单任务续接曾漏掉失败摘要，必须从开发入口送入模型目标，不能只更新共享状态。 */
     @Test
     void includesSavedFailureForSingleTaskResume() {
-        var runtime = mock(WorkspaceAgentRuntime.class);
-        when(runtime.runDetailed(any(), any(), any(), anyString(), any()))
+        var runtime = mock(DevelopmentAgentRuntime.class);
+        when(runtime.run(any(), anyString(), any()))
                 .thenReturn(new WorkspaceAgentRunResult(true, null, 37, 37, List.of(), "", "", ""));
         var data = new SoftwareStudioWorkflowData("preserve current public behavior");
         data.milestoneState = new DevelopmentMilestoneState(2, List.of(
@@ -37,7 +37,7 @@ class BatchGenerationServiceTest {
                 36, 36, "Observed cause: NoSuchBeanDefinitionException: demo.Store");
         new BatchGenerationService(runtime).generateProject(data, ignored -> { });
         var objective = ArgumentCaptor.forClass(String.class);
-        verify(runtime).runDetailed(eq(data), any(), any(), objective.capture(), any());
+        verify(runtime).run(eq(data), objective.capture(), any());
         assertTrue(objective.getValue().contains("NoSuchBeanDefinitionException: demo.Store"));
         assertTrue(objective.getValue().contains("submit_checkpoint(scope=final)"));
         assertFalse(objective.getValue().contains("ordered business milestones"));
@@ -46,8 +46,8 @@ class BatchGenerationServiceTest {
     /** 任务只是建议，开发入口仍提供完整未来契约，不隐藏后续能力。 */
     @Test
     void includesFullProjectAndEveryMilestoneContract() {
-        WorkspaceAgentRuntime runtime = mock(WorkspaceAgentRuntime.class);
-        when(runtime.runDetailed(any(), any(), any(), anyString(), any()))
+        DevelopmentAgentRuntime runtime = mock(DevelopmentAgentRuntime.class);
+        when(runtime.run(any(), anyString(), any()))
                 .thenReturn(new WorkspaceAgentRunResult(true, null, 1, 0, List.of(), "", "", ""));
         SoftwareStudioWorkflowData data = new SoftwareStudioWorkflowData("build an article service");
         data.milestoneState = new DevelopmentMilestoneState(1, List.of(
@@ -64,7 +64,7 @@ class BatchGenerationServiceTest {
         new BatchGenerationService(runtime).generateProject(data, message -> { });
 
         ArgumentCaptor<String> objective = ArgumentCaptor.forClass(String.class);
-        verify(runtime).runDetailed(eq(data), any(), any(), objective.capture(), any());
+        verify(runtime).run(eq(data), objective.capture(), any());
         assertTrue(objective.getValue().contains("POST /articles"));
         assertTrue(objective.getValue().contains("/articles/{id}/comments"));
         assertTrue(objective.getValue().startsWith(DevelopmentMilestoneObjective.projectContext(data)));

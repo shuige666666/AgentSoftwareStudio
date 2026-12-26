@@ -9,51 +9,6 @@ public final class WorkspaceCheckpointFeedback {
     private static final Pattern EXPECTED_STATUS = Pattern.compile("^\\s*(\\d{3})\\b");
     private WorkspaceCheckpointFeedback() { }
 
-    /** 工具内验收与会话外最终验收使用相同的诊断范围，普通绿色不能清除未覆盖的失败。 */
-    static void record(WorkspaceAgentSession session, WorkspaceCheckpointService.CheckpointResult result) {
-        recordObservation(session, result);
-        if ("final".equals(result.scope())) {
-            String finding = finalFindings(result);
-            session.recordFinalFeedback(finding.isBlank() ? "" : "Final contract/delivery last checked at writeVersion="
-                    + session.writeVersion() + " sourceHash=" + result.sourceHash() + " report=" + result.reportPath()
-                    + "; re-check final after edits.\n" + finding);
-        }
-        if (!"NOT_APPLICABLE".equals(result.behavior().status())) {
-            session.recordBehaviorFeedback(result.behavior().passed() ? "" :
-                    behaviorFailures(result.behavior(), result.sourceHash(), result.reportPath()));
-        }
-        boolean buildPassed = result.build() != null && result.build().passed();
-        boolean testPassed = result.test() != null && result.test().passed();
-        if (buildPassed) {
-            session.recordCompilePassed();
-        }
-        if (testPassed) {
-            session.recordTestsPassed();
-        }
-        if ("final".equals(result.scope()) && result.contractPassed() && buildPassed && testPassed) {
-            session.recordContractPassed();
-        }
-        if ("PASSED".equals(result.status()) || buildPassed && testPassed) {
-            session.clearVerificationFailure();
-        } else if (!"BLOCKED".equals(result.status()) && !result.failureOutput().isBlank()) {
-            session.recordVerificationFailure("checkpoint " + result.scope() + ": " + result.failureOutput());
-        }
-    }
-
-    /** 保留同一正式快照的状态对照，不重复成功响应正文，也不改变失败生命周期。 */
-    private static void recordObservation(WorkspaceAgentSession session, WorkspaceCheckpointService.CheckpointResult result) {
-        var testSummary = result.test() == null
-                ? com.core.multiAgentSoftwareStudio.Model.Workflow.TestSummary.empty() : result.test().testSummary();
-        int behaviorPassed = (int) result.behavior().findings().stream().filter(finding -> finding.passed()).count();
-        session.recordCheckpointObservation(new WorkspaceAgentSession.CheckpointObservation(session.writeVersion(),
-                result.sourceHash(), result.scope(), result.status(),
-                result.build() == null ? "NOT_RUN" : result.build().status().name(),
-                result.test() == null ? "NOT_RUN" : result.test().status().name(),
-                testSummary.summaryPresent(), testSummary.testsRun(), testSummary.failures(), testSummary.errors(), testSummary.skipped(),
-                result.behavior().status(), behaviorPassed, result.behavior().findings().size() - behaviorPassed,
-                result.reportPath()));
-    }
-
     /** 保存最终失败的真实验证证据，避免续接状态只剩额度停止；完整报告仍由路径定位。 */
     public static String failureSummary(WorkspaceCheckpointService.CheckpointResult result) {
         String source = result.failureOutput();

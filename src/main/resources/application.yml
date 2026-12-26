@@ -71,41 +71,22 @@ studio:
       max-tokens: 16384
       timeout-seconds: 240
   agent-runtime:
-    # 连续开发会话的轮次和工具上限；正式验证失败由同一会话继续修复。
+    # V2 单模式连续开发会话的轮次和工具上限；finish 权威验证失败由同一会话继续修复。
     development:
-      max-model-turns: 72
-      max-tool-calls: 128
-    implement:
-      max-model-turns: 24
-      max-tool-calls: 72
-    test:
-      max-model-turns: 12
-      max-tool-calls: 36
-    frontend-integration:
-      max-model-turns: 8
-      max-tool-calls: 24
-    repair-implementation:
-      max-model-turns: 16
-      max-tool-calls: 48
-    repair-test:
-      max-model-turns: 16
-      max-tool-calls: 48
-    repair-contract:
-      max-model-turns: 16
-      max-tool-calls: 48
+      max-model-turns: 60
+      max-tool-calls: 120
     stagnation:
-      # 同一写入版本反复执行相同工具，或反复得到相同证据时提前交给外层验证。
+      # 拦截重复同参数调用或长时间纯只读打转。
       max-identical-tool-calls: 3
-      max-calls-without-new-evidence: 8
-      max-repeated-verification-failures-after-edit: 2
+      max-consecutive-read-only-turns: 6
     context:
-      # 估算上下文占用达到窗口的 75% 时滑窗回收至 55%，保留原始目标与最近三轮完整工具交互。
+      # 纯 Append-Only + 滞回滑窗：估算超 75% 压缩至 55%，始终保护最近 4 轮完整交互。
       max-context-tokens: 64000
       max-working-context-tokens: 48000
       compact-at-percent: 75
       compact-target-percent: 55
-      retained-model-turns: 3
-      max-latest-tool-result-chars: 6000
+      retained-model-turns: 4
+      max-tool-result-chars: 10000
     audit:
       # 每次工具指令和真实结果按 JSONL 立即落盘，日志目录与候选项目分离。
       enabled: true

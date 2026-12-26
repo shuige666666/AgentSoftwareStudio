@@ -36,13 +36,10 @@ class ToolCallAuditServiceTest {
         Files.createDirectories(project);
         SoftwareStudioWorkflowData data = new SoftwareStudioWorkflowData("test");
         data.projectPath = project.toString();
-        WorkspaceAgentSession workspaceSession = new WorkspaceAgentSession(
+        DevelopmentSession workspaceSession = new DevelopmentSession(
                 project,
-                WorkspaceAgentMode.REPAIR_IMPLEMENTATION,
                 data,
-                message -> { },
-                new LinkedHashMap<>(),
-                Set.of());
+                message -> { });
 
         ToolCallAuditSession audit = service.startSession(
                 workspaceSession,
@@ -94,8 +91,7 @@ class ToolCallAuditServiceTest {
         ToolCallAuditService service = new ToolCallAuditService(mapper, config);
         Path project = temporaryRoot.resolve("candidate-project");
         Files.createDirectories(project);
-        var session = new WorkspaceAgentSession(project, WorkspaceAgentMode.DEVELOPMENT,
-                new SoftwareStudioWorkflowData("test"), message -> { }, new LinkedHashMap<>(), Set.of());
+        var session = new DevelopmentSession(project, new SoftwareStudioWorkflowData("test"), message -> { });
         session.messages().add(ToolChatMessage.system("system"));
         session.messages().add(ToolChatMessage.assistant("edit",
                 List.of(new ToolCall("call-1", "apply_patch", "{\"patch\":\"abc\"}"))));

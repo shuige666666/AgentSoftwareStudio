@@ -417,7 +417,7 @@ public class BenchmarkRunnerService {
                 .filter(Objects::nonNull)
                 .toList());
         // 工具运行时由 Spring 服务注入 coderModel，不通过 AiConfig Agent Bean 工厂创建，需要显式记录。
-        assignments.add(new AgentModelAssignment("WorkspaceAgentRuntime", AiConfig.CODER_MODEL_BEAN_NAME));
+        assignments.add(new AgentModelAssignment("DevelopmentAgentRuntime", AiConfig.CODER_MODEL_BEAN_NAME));
         return assignments.stream()
                 .sorted(Comparator.comparing(AgentModelAssignment::agent))
                 .toList();
