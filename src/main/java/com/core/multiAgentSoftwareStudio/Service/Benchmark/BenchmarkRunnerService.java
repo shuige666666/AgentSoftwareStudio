@@ -1,6 +1,7 @@
 package com.core.multiAgentSoftwareStudio.Service.Benchmark;
 
 import com.core.multiAgentSoftwareStudio.Config.AiConfig;
+import com.core.multiAgentSoftwareStudio.Config.AiProperties;
 import com.core.multiAgentSoftwareStudio.Config.WorkspaceAgentLimitsConfig;
 import com.core.multiAgentSoftwareStudio.Model.Benchmark.AgentModelAssignment;
 import com.core.multiAgentSoftwareStudio.Model.Benchmark.BenchmarkBehaviorResult;
@@ -73,6 +74,7 @@ public class BenchmarkRunnerService {
     private final ObjectMapper objectMapper;
     private final String modelBaseUrl;
     private final WorkspaceAgentLimitsConfig limitsConfig;
+    private final AiProperties aiProperties;
 
     public BenchmarkRunnerService(BenchmarkCaseRegistry caseRegistry,
             BenchmarkQualityEvaluator qualityEvaluator,
@@ -80,8 +82,22 @@ public class BenchmarkRunnerService {
             SoftwareStudioWorkflowService workflowService,
             LlmUsageMetricsService llmUsageMetricsService,
             ObjectMapper objectMapper,
-            @Value("${spring.ai.openai.base-url}") String modelBaseUrl,
+            String modelBaseUrl,
             WorkspaceAgentLimitsConfig limitsConfig) {
+        this(caseRegistry, qualityEvaluator, behaviorEvaluator, workflowService,
+                llmUsageMetricsService, objectMapper, modelBaseUrl, limitsConfig, new AiProperties());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public BenchmarkRunnerService(BenchmarkCaseRegistry caseRegistry,
+            BenchmarkQualityEvaluator qualityEvaluator,
+            BenchmarkBehaviorEvaluator behaviorEvaluator,
+            SoftwareStudioWorkflowService workflowService,
+            LlmUsageMetricsService llmUsageMetricsService,
+            ObjectMapper objectMapper,
+            @Value("${spring.ai.openai.base-url}") String modelBaseUrl,
+            WorkspaceAgentLimitsConfig limitsConfig,
+            AiProperties aiProperties) {
         this.caseRegistry = caseRegistry;
         this.qualityEvaluator = qualityEvaluator;
         this.behaviorEvaluator = behaviorEvaluator;
@@ -90,6 +106,7 @@ public class BenchmarkRunnerService {
         this.objectMapper = objectMapper;
         this.modelBaseUrl = modelBaseUrl;
         this.limitsConfig = limitsConfig;
+        this.aiProperties = aiProperties == null ? new AiProperties() : aiProperties;
     }
 
     public List<BenchmarkCase> listCases() {
@@ -374,16 +391,18 @@ public class BenchmarkRunnerService {
      */
     private Map<String, BenchmarkModelInfo> modelInfo(Map<String, String> releaseLabels) {
         String provider = providerFrom(modelBaseUrl);
+        AiProperties.ModelSpec coder = aiProperties.getCoder();
+        AiProperties.ModelSpec planner = aiProperties.getPlanner();
         Map<String, BenchmarkModelInfo> models = new LinkedHashMap<>();
         models.put(AiConfig.CODER_MODEL_BEAN_NAME, new BenchmarkModelInfo(
-                AiConfig.CODER_MODEL_NAME, null, provider, modelBaseUrl,
-                AiConfig.CODER_MODEL_TEMPERATURE, AiConfig.CODER_MODEL_MAX_OUTPUT_TOKENS,
-                AiConfig.CODER_MODEL_TIMEOUT.toSeconds(), AiConfig.CODER_MODEL_JSON_OUTPUT_ENABLED, "unknown",
+                coder.getModel(), null, provider, modelBaseUrl,
+                coder.getTemperature(), coder.getMaxTokens(),
+                coder.timeout().toSeconds(), coder.isJsonOutputEnabled(), "unknown",
                 normalizeNullable(releaseLabels.get(AiConfig.CODER_MODEL_BEAN_NAME))));
         models.put(AiConfig.LOGIC_MODEL_BEAN_NAME, new BenchmarkModelInfo(
-                AiConfig.LOGIC_MODEL_NAME, null, provider, modelBaseUrl,
-                AiConfig.LOGIC_MODEL_TEMPERATURE, AiConfig.LOGIC_MODEL_MAX_OUTPUT_TOKENS,
-                AiConfig.LOGIC_MODEL_TIMEOUT.toSeconds(), AiConfig.LOGIC_MODEL_JSON_OUTPUT_ENABLED, "unknown",
+                planner.getModel(), null, provider, modelBaseUrl,
+                planner.getTemperature(), planner.getMaxTokens(),
+                planner.timeout().toSeconds(), planner.isJsonOutputEnabled(), "unknown",
                 normalizeNullable(releaseLabels.get(AiConfig.LOGIC_MODEL_BEAN_NAME))));
         return Collections.unmodifiableMap(models);
     }

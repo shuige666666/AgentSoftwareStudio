@@ -59,7 +59,8 @@ public final class SavedFailureContinuation {
             limits.getDevelopment().setMaxModelTurns(previousTurns + ADDED_MODEL_TURNS);
             limits.getDevelopment().setMaxToolCalls(previousTools + ADDED_TOOL_CALLS);
             mapper.writerWithDefaultPrettyPrinter().writeValue(log.resolve("conditions.json").toFile(), Map.of(
-                    "originalProject", args[0], "newProject", args[2], "model", AiConfig.CODER_MODEL_NAME,
+                    "originalProject", args[0], "newProject", args[2], "model",
+                    context.getBean(com.core.multiAgentSoftwareStudio.Config.AiProperties.class).getCoder().getModel(),
                     "previousModelTurns", previousTurns, "previousToolCalls", previousTools,
                     "addedModelTurns", ADDED_MODEL_TURNS, "addedToolCalls", ADDED_TOOL_CALLS,
                     "planningCalls", 0, "cost", "UNKNOWN"));

@@ -30,7 +30,7 @@ class AbstractJsonAgentTest {
                 .thenReturn(Response.from(AiMessage.from("{\"value\":\"repaired\"}")));
         TestJsonAgent agent = new TestJsonAgent(
                 model,
-                new LangGraphPromptExecutor(metricsService),
+                new JsonPromptExecutor(metricsService),
                 new ObjectMapper());
 
         Payload payload = agent.run();
@@ -48,7 +48,7 @@ class AbstractJsonAgentTest {
 
     private static final class TestJsonAgent extends AbstractJsonAgent {
         private TestJsonAgent(ChatLanguageModel model,
-                              LangGraphPromptExecutor promptExecutor,
+                              JsonPromptExecutor promptExecutor,
                               ObjectMapper objectMapper) {
             super(model, promptExecutor, objectMapper);
         }

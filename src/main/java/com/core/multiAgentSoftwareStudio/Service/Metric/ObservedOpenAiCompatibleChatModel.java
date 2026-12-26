@@ -47,6 +47,7 @@ public class ObservedOpenAiCompatibleChatModel implements ChatLanguageModel, Too
     private final AiProvider aiProvider;
     private final boolean jsonOutputEnabled;
     private final boolean parallelToolCallsEnabled;
+    private final Boolean enableThinking;
     private final HttpClient httpClient;
 
     public ObservedOpenAiCompatibleChatModel(String apiKey,
@@ -60,6 +61,22 @@ public class ObservedOpenAiCompatibleChatModel implements ChatLanguageModel, Too
                                              AiProvider aiProvider,
                                              boolean jsonOutputEnabled,
                                              boolean parallelToolCallsEnabled) {
+        this(apiKey, baseUrl, modelName, temperature, maxTokens, timeout, objectMapper, metricsService,
+                aiProvider, jsonOutputEnabled, parallelToolCallsEnabled, null);
+    }
+
+    public ObservedOpenAiCompatibleChatModel(String apiKey,
+                                             String baseUrl,
+                                             String modelName,
+                                             double temperature,
+                                             int maxTokens,
+                                             Duration timeout,
+                                             ObjectMapper objectMapper,
+                                             LlmUsageMetricsService metricsService,
+                                             AiProvider aiProvider,
+                                             boolean jsonOutputEnabled,
+                                             boolean parallelToolCallsEnabled,
+                                             Boolean enableThinking) {
         this.apiKey = apiKey;
         this.baseUrl = normalizeBaseUrl(baseUrl);
         this.modelName = modelName;
@@ -71,6 +88,7 @@ public class ObservedOpenAiCompatibleChatModel implements ChatLanguageModel, Too
         this.aiProvider = aiProvider;
         this.jsonOutputEnabled = jsonOutputEnabled;
         this.parallelToolCallsEnabled = parallelToolCallsEnabled;
+        this.enableThinking = enableThinking;
         this.httpClient = HttpClient.newBuilder().connectTimeout(timeout).build();
     }
 
@@ -181,6 +199,30 @@ public class ObservedOpenAiCompatibleChatModel implements ChatLanguageModel, Too
         return modelName;
     }
 
+    public double temperature() {
+        return temperature;
+    }
+
+    public int maxTokens() {
+        return maxTokens;
+    }
+
+    public Duration timeout() {
+        return timeout;
+    }
+
+    public boolean jsonOutputEnabled() {
+        return jsonOutputEnabled;
+    }
+
+    public boolean parallelToolCallsEnabled() {
+        return parallelToolCallsEnabled;
+    }
+
+    public Boolean enableThinking() {
+        return enableThinking;
+    }
+
     @Override
     public String toString() {
         return getClass().getName() + ":" + modelName;
@@ -191,6 +233,9 @@ public class ObservedOpenAiCompatibleChatModel implements ChatLanguageModel, Too
         root.put("model", modelName);
         root.put("temperature", temperature);
         root.put("max_tokens", maxTokens);
+        if (enableThinking != null) {
+            root.put("enable_thinking", enableThinking);
+        }
         if (jsonOutputEnabled) {
             root.putObject("response_format").put("type", "json_object");
         }
@@ -214,6 +259,9 @@ public class ObservedOpenAiCompatibleChatModel implements ChatLanguageModel, Too
         root.put("model", modelName);
         root.put("temperature", temperature);
         root.put("max_tokens", maxTokens);
+        if (enableThinking != null) {
+            root.put("enable_thinking", enableThinking);
+        }
         root.put("tool_choice", "auto");
         // 允许模型在一次响应中返回多个工具调用；实际工具仍由运行时按序执行。
         root.put("parallel_tool_calls", parallelToolCallsEnabled);

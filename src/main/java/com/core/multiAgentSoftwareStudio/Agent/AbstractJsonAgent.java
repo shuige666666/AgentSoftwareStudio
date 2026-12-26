@@ -16,11 +16,11 @@ public abstract class AbstractJsonAgent {
     private static final int ERROR_SNIPPET_LIMIT = 2_000;
 
     protected final ChatLanguageModel model;
-    protected final LangGraphPromptExecutor promptExecutor;
+    protected final JsonPromptExecutor promptExecutor;
     protected final ObjectMapper objectMapper;
 
     protected AbstractJsonAgent(ChatLanguageModel model,
-                                LangGraphPromptExecutor promptExecutor,
+                                JsonPromptExecutor promptExecutor,
                                 ObjectMapper objectMapper) {
         this.model = model;
         this.promptExecutor = promptExecutor;

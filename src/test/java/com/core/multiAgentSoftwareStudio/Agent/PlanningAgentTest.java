@@ -58,7 +58,7 @@ class PlanningAgentTest {
         ChatLanguageModel model = mock(ChatLanguageModel.class);
         when(model.generate(anyList())).thenReturn(reply(REQUIREMENTS), reply(DESIGN));
         PlanningAgent agent = new PlanningAgent(model,
-                new LangGraphPromptExecutor(new LlmUsageMetricsService()), new ObjectMapper());
+                new JsonPromptExecutor(new LlmUsageMetricsService()), new ObjectMapper());
         String original = "创建投票，并使用 voterId 投票且拒绝重复投票";
 
         var requirements = agent.summarizeRequirements(original);
@@ -89,7 +89,7 @@ class PlanningAgentTest {
         when(model.generate(anyList())).thenReturn(
                 reply("{\"decision\":\"REVISE\",\"reason\":\"planning path conflict\"}"), reply(altered));
         PlanningAgent agent = new PlanningAgent(model,
-                new LangGraphPromptExecutor(new LlmUsageMetricsService()), new ObjectMapper());
+                new JsonPromptExecutor(new LlmUsageMetricsService()), new ObjectMapper());
         var requirements = new ObjectMapper().readValue(REQUIREMENTS,
                 com.core.multiAgentSoftwareStudio.Model.Generation.PrdDocument.class);
         var current = new ObjectMapper().readValue(DESIGN,
@@ -138,7 +138,7 @@ class PlanningAgentTest {
                 "\"B1\":[\"POST /api/polls\"]}");
         when(model.generate(anyList())).thenReturn(reply(REQUIREMENTS), reply(incomplete), reply(DESIGN));
         PlanningAgent agent = new PlanningAgent(model,
-                new LangGraphPromptExecutor(new LlmUsageMetricsService()), new ObjectMapper());
+                new JsonPromptExecutor(new LlmUsageMetricsService()), new ObjectMapper());
 
         var requirements = agent.summarizeRequirements("创建和投票");
         var design = agent.design("创建和投票", requirements);
@@ -165,7 +165,7 @@ class PlanningAgentTest {
 
         when(model.generate(anyList())).thenReturn(reply(wrongPkg), reply(DESIGN));
         PlanningAgent agent = new PlanningAgent(model,
-                new LangGraphPromptExecutor(new LlmUsageMetricsService()), new ObjectMapper());
+                new JsonPromptExecutor(new LlmUsageMetricsService()), new ObjectMapper());
         var repaired = agent.design("投票", requirements);
         assertTrue(repaired.structure().files().getFirst().filePath()
                 .startsWith("src/main/java/com/example/polls/"));

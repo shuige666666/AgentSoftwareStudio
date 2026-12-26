@@ -60,6 +60,16 @@ studio:
     # true 允许一次模型响应返回多个工具调用；false 保持单工具响应，修改后需重启应用。
     # 仅控制工具请求的 parallel_tool_calls 参数，工具执行仍按顺序进行。
     parallel-tool-calls: false
+    planner:
+      model: qwen3.8-max-0902
+      temperature: 0.3
+      max-tokens: 8192
+      timeout-seconds: 240
+    coder:
+      model: qwen3.7-flash
+      temperature: 0.1
+      max-tokens: 16384
+      timeout-seconds: 240
   agent-runtime:
     # 连续开发会话的轮次和工具上限；正式验证失败由同一会话继续修复。
     development:

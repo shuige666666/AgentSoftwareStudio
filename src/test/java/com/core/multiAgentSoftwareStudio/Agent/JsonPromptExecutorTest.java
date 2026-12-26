@@ -18,18 +18,15 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class LangGraphPromptExecutorTest {
+class JsonPromptExecutorTest {
 
-    /**
-     * 首次超时只允许再调用一次，并在控制台明确输出重试序号。
-     */
     @Test
     void shouldRetryTimeoutOnceAndPrintProgress() {
         ChatLanguageModel model = mock(ChatLanguageModel.class);
         when(model.generate(anyString()))
                 .thenThrow(timeoutFailure())
                 .thenReturn("recovered");
-        LangGraphPromptExecutor executor = new LangGraphPromptExecutor(new LlmUsageMetricsService());
+        JsonPromptExecutor executor = new JsonPromptExecutor(new LlmUsageMetricsService());
         PrintStream originalOut = System.out;
         ByteArrayOutputStream captured = new ByteArrayOutputStream();
         try {
@@ -47,14 +44,11 @@ class LangGraphPromptExecutorTest {
         assertTrue(output.contains("第 2 次物理调用"));
     }
 
-    /**
-     * 第二次物理调用仍超时时立即结束，不再进入第三次长等待。
-     */
     @Test
     void shouldStopAfterTheSingleTimeoutRetry() {
         ChatLanguageModel model = mock(ChatLanguageModel.class);
         when(model.generate(anyString())).thenThrow(timeoutFailure());
-        LangGraphPromptExecutor executor = new LangGraphPromptExecutor(new LlmUsageMetricsService());
+        JsonPromptExecutor executor = new JsonPromptExecutor(new LlmUsageMetricsService());
 
         assertThrows(IllegalStateException.class, () -> executor.execute(model, "prompt"));
 

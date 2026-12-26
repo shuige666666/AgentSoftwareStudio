@@ -83,7 +83,7 @@ public class PlanningAgent extends AbstractJsonAgent {
 
     public record ConflictReview(String decision, String reason) { }
 
-    public PlanningAgent(ChatLanguageModel model, LangGraphPromptExecutor promptExecutor, ObjectMapper objectMapper) {
+    public PlanningAgent(ChatLanguageModel model, JsonPromptExecutor promptExecutor, ObjectMapper objectMapper) {
         super(model, promptExecutor, objectMapper);
     }
 
