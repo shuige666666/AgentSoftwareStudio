@@ -24,7 +24,11 @@ public class SlicePlanNodeService {
     }
 
     public SoftwareStudioWorkflowData execute(SoftwareStudioWorkflowData data, Consumer<String> logger) {
-        data.sliceDeliveryPlan = milestoneRefiner.refine(slicePlanningService.createPlan(data.structure, data.contract));
+        if (slicePlanningService.isSmallProject(data.structure, data.contract)) {
+            data.sliceDeliveryPlan = slicePlanningService.createSingleTaskPlan(data.structure, data.contract);
+        } else {
+            data.sliceDeliveryPlan = milestoneRefiner.refine(slicePlanningService.createPlan(data.structure, data.contract));
+        }
         // 业务切片已有依赖顺序；生成计划复用同一顺序，不再另按技术层重复分批。
         data.generationPlan = new GenerationPlan(data.sliceDeliveryPlan.slices().stream()
                 .map(slice -> new GenerationBatch(slice.name(), "business-milestone", slice.files()))

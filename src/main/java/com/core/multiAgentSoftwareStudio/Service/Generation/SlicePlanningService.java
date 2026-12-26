@@ -29,6 +29,12 @@ import java.util.Set;
 public class SlicePlanningService {
 
     private static final String FRONTEND_INTEGRATION_SLICE = "frontend-integration";
+    private static final int SMALL_PROJECT_MAX_FILES = 20;
+    private static final int SMALL_PROJECT_MAX_ENDPOINTS = 9;
+    private static final Set<String> SUPPORT_SLICE_NAMES = Set.of(
+            "shared", "shared-support", "common", "support", "infra", "infrastructure",
+            "exception", "exceptions", "error", "errors", "error-handling",
+            "config", "configuration", "server-rendered-views", "views", "templates");
 
     private static final Set<String> GENERIC_BATCH_NAMES = Set.of(
             "application", "applications", "base", "model", "models", "entity", "entities",
@@ -77,7 +83,7 @@ public class SlicePlanningService {
 
         // 服务端页面与通用错误处理跟随实际业务入口，避免形成空泛的技术层里程碑。
         coLocateServerViews(grouped, contract);
-        foldSharedSupport(grouped);
+        foldSharedSupport(grouped, contract);
 
         // 蓝图显式依赖、方法描述或契约类型能够确定唯一消费者时，基础支持文件应随消费者交付，
         // 防止 Architect 漏写 dependsOn 后重新产生未来类型引用。
@@ -160,17 +166,83 @@ public class SlicePlanningService {
         grouped.entrySet().removeIf(entry -> entry.getValue().isEmpty());
     }
 
-    /** 共享异常处理等支持文件随最基础能力交付，不单独占用一次业务验收。 */
-    private void foldSharedSupport(Map<String, List<FileBlueprint>> grouped) {
+    /** 小项目默认单任务连续开发到底，避免为简单 CRUD 或小游戏人为拆分里程碑。 */
+    public boolean isSmallProject(ProjectStructure structure, ProjectContract contract) {
+        if (structure == null) return true;
+        int fileCount = structure.files() == null ? 0 : structure.files().size();
+        int endpointCount = contract == null || contract.endpoints() == null ? 0 : contract.endpoints().size();
+        return fileCount <= SMALL_PROJECT_MAX_FILES && endpointCount <= SMALL_PROJECT_MAX_ENDPOINTS;
+    }
+
+    /** 为小项目生成单一完整开发任务，保留全部蓝图与公开契约。 */
+    public SliceDeliveryPlan createSingleTaskPlan(ProjectStructure structure, ProjectContract contract) {
+        List<FileBlueprint> files = structure == null || structure.files() == null
+                ? List.of() : structure.files();
+        if (files.isEmpty()) {
+            return SliceDeliveryPlan.empty();
+        }
+        List<String> sharedPaths = files.stream()
+                .filter(this::isSharedBootstrapFile)
+                .map(FileBlueprint::targetPath)
+                .map(sourceCodePathService::normalizePath)
+                .distinct()
+                .toList();
+        ProjectContract complete = contract == null
+                ? new ProjectContract(List.of(), List.of(), List.of(), List.of()) : contract;
+        return new SliceDeliveryPlan(List.of(new DeliverySlice("project-feature", "完整项目能力",
+                acceptanceCriteria(complete, files), files, complete, List.of(), sharedPaths)),
+                sharedPaths, SliceDeliveryPlan.CURRENT_POLICY_VERSION);
+    }
+
+    /** 共享配置、异常处理等无独立业务端点的辅助批次随最基础业务能力交付。 */
+    private void foldSharedSupport(Map<String, List<FileBlueprint>> grouped, ProjectContract contract) {
         if (grouped.size() < 2) return;
-        String firstBusiness = grouped.keySet().stream()
-                .filter(name -> !"shared".equals(name) && !"server-rendered-views".equals(name))
+        Set<String> allKnownTypes = grouped.values().stream().flatMap(List::stream)
+                .map(file -> simpleTypeNameFromPath(file.targetPath()))
+                .collect(java.util.stream.Collectors.toSet());
+        List<String> supportSlices = new ArrayList<>();
+        List<String> businessSlices = new ArrayList<>();
+        grouped.forEach((name, files) -> {
+            if (FRONTEND_INTEGRATION_SLICE.equalsIgnoreCase(name)) return;
+            boolean namedSupport = isSupportSliceName(name);
+            boolean hasController = files.stream().anyMatch(file -> "controller".equals(file.effectiveLayer()));
+            boolean hasEndpoints = hasAssignedEndpoint(name, files, contract, allKnownTypes);
+            if (namedSupport || (!hasController && !hasEndpoints)) {
+                supportSlices.add(name);
+            } else {
+                businessSlices.add(name);
+            }
+        });
+        if (businessSlices.isEmpty() || supportSlices.isEmpty()) return;
+        String firstBusiness = businessSlices.stream()
                 .min(java.util.Comparator.comparingInt(this::capabilityRank)).orElse(null);
         if (firstBusiness == null) return;
-        for (String supportName : List.of("shared", "server-rendered-views")) {
+        for (String supportName : supportSlices) {
             List<FileBlueprint> support = grouped.remove(supportName);
             if (support != null) grouped.get(firstBusiness).addAll(support);
         }
+    }
+
+    private boolean isSupportSliceName(String rawName) {
+        String name = rawName == null ? "" : rawName.trim().toLowerCase(Locale.ROOT);
+        return SUPPORT_SLICE_NAMES.contains(name)
+                || name.endsWith("-support") || name.endsWith("-shared") || name.endsWith("-common");
+    }
+
+    private boolean hasAssignedEndpoint(String sliceName, List<FileBlueprint> files,
+                                        ProjectContract contract, Set<String> knownTypes) {
+        if (contract == null || contract.endpoints().isEmpty()) return false;
+        Set<String> simpleTypes = files.stream()
+                .map(file -> simpleTypeNameFromPath(file.targetPath()))
+                .collect(java.util.stream.Collectors.toSet());
+        return contract.endpoints().stream()
+                .anyMatch(endpoint -> {
+                    String owner = simpleTypeName(endpoint.implementedBy());
+                    if (!owner.isBlank() && knownTypes.contains(owner)) {
+                        return simpleTypes.contains(owner);
+                    }
+                    return false;
+                });
     }
 
     /**

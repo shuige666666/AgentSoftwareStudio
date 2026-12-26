@@ -31,6 +31,8 @@ import java.util.stream.Stream;
 @Service
 public class DockerSandboxService {
 
+    static final String WORKSPACE_HOSTNAME = "workspace";
+
     /** 一次开发会话复用的受限容器；正式验证前关闭以终止可能遗留的后台进程。 */
     public static final class WorkspaceShell {
         private final String containerId;
@@ -101,18 +103,9 @@ public class DockerSandboxService {
             binds.add(new Bind(repository.toAbsolutePath().toString(),
                     new Volume("/usr/share/maven/ref/repository"), AccessMode.ro));
         }
-        HostConfig host = HostConfig.newHostConfig()
-                .withBinds(binds)
-                .withNetworkMode("none")
-                .withReadonlyRootfs(true)
-                .withTmpFs(Map.of("/tmp", "rw,nosuid,size=256m"))
-                .withSecurityOpts(List.of("no-new-privileges:true"))
-                .withCapDrop(Capability.ALL)
-                .withPidsLimit(128L)
-                .withMemory(1_073_741_824L)
-                .withMemorySwap(1_073_741_824L)
-                .withAutoRemove(false);
+        HostConfig host = workspaceHostConfig(binds);
         String id = dockerClient.createContainerCmd(image)
+                .withHostName(WORKSPACE_HOSTNAME)
                 .withUser("1000:1000")
                 .withWorkingDir("/workspace")
                 // 容器只有 128 个进程额度，限制 JVM 可见处理器数以免测试启动过多线程。
@@ -128,6 +121,22 @@ public class DockerSandboxService {
             stopAndRemoveContainer(id);
             throw e;
         }
+    }
+
+    /** 断网只读容器内显式映射自身主机名到回环地址，防止 H2 AUTO_SERVER 等触发 UnknownHostException。 */
+    HostConfig workspaceHostConfig(List<Bind> binds) {
+        return HostConfig.newHostConfig()
+                .withBinds(binds)
+                .withNetworkMode("none")
+                .withExtraHosts(WORKSPACE_HOSTNAME + ":127.0.0.1")
+                .withReadonlyRootfs(true)
+                .withTmpFs(Map.of("/tmp", "rw,nosuid,size=256m"))
+                .withSecurityOpts(List.of("no-new-privileges:true"))
+                .withCapDrop(Capability.ALL)
+                .withPidsLimit(128L)
+                .withMemory(1_073_741_824L)
+                .withMemorySwap(1_073_741_824L)
+                .withAutoRemove(false);
     }
 
     /** 仅在已核对的候选目录内删除脚手架 target，避免容器用户权限不一致。 */

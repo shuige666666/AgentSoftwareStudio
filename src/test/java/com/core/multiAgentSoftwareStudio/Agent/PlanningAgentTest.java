@@ -147,6 +147,31 @@ class PlanningAgentTest {
         verify(model, times(3)).generate(anyList());
     }
 
+    /** 入口包名与业务文件路径错位时，designProblems 必须报告并在一次定向修补后恢复一致。 */
+    @Test
+    void rejectsAndRepairsSourceFilesOutsideRootPackage() throws Exception {
+        ChatLanguageModel model = mock(ChatLanguageModel.class);
+        String wrongPkg = DESIGN
+                .replace("com.example.polls.PollsApplication", "com.example.polls.PollsApplication")
+                .replace("src/main/java/com/example/polls/PollController.java",
+                        "src/main/java/com/example/poll/PollController.java");
+        var badDesign = new ObjectMapper().readValue(wrongPkg,
+                com.core.multiAgentSoftwareStudio.Model.Generation.PlanningDesign.class);
+        var requirements = new ObjectMapper().readValue(REQUIREMENTS,
+                com.core.multiAgentSoftwareStudio.Model.Generation.PrdDocument.class);
+        var problems = PlanningAgent.designProblems(badDesign, requirements);
+        assertTrue(problems.stream().anyMatch(p -> p.contains("outside rootPackage") && p.contains("com/example/poll/PollController.java")),
+                problems.toString());
+
+        when(model.generate(anyList())).thenReturn(reply(wrongPkg), reply(DESIGN));
+        PlanningAgent agent = new PlanningAgent(model,
+                new LangGraphPromptExecutor(new LlmUsageMetricsService()), new ObjectMapper());
+        var repaired = agent.design("投票", requirements);
+        assertTrue(repaired.structure().files().getFirst().filePath()
+                .startsWith("src/main/java/com/example/polls/"));
+        verify(model, times(2)).generate(anyList());
+    }
+
     private Response<AiMessage> reply(String json) {
         return Response.from(AiMessage.from(json));
     }

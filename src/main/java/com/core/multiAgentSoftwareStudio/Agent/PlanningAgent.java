@@ -70,6 +70,7 @@ public class PlanningAgent extends AbstractJsonAgent {
             use a shared name. Preserve every required B-numbered behavior across the complete plan.
             Do not put test files, pom.xml, or the application bootstrap in structure.files; the platform
             creates the build scaffold before business coding. Keep file paths project-relative.
+            Every Java file under src/main/java/ must reside inside rootPackage (for example src/main/java/<rootPackage path>/...).
             """;
     private static final String CONFLICT_PROMPT = """
             You are reviewing a specific conflict between the original user request and the current plan.
@@ -202,9 +203,27 @@ public class PlanningAgent extends AbstractJsonAgent {
         if (blank(structure.rootPackage())) missing.add("structure.rootPackage");
         if (blank(structure.projectType())) missing.add("structure.projectType");
         if (blank(structure.mainClassName())) missing.add("structure.mainClassName");
-        for (FileBlueprint file : structure.files()) {
-            if (file == null || blank(file.filePath())) missing.add("structure.files.filePath");
+        else if (!blank(structure.rootPackage())
+                && !structure.mainClassName().startsWith(structure.rootPackage() + ".")) {
+            missing.add("structure.mainClassName must be inside rootPackage (" + structure.rootPackage() + ")");
         }
+        String expectedJavaPrefix = blank(structure.rootPackage()) ? ""
+                : "src/main/java/" + structure.rootPackage().replace('.', '/') + "/";
+        Set<String> packageMismatches = new java.util.LinkedHashSet<>();
+        for (FileBlueprint file : structure.files()) {
+            if (file == null || blank(file.filePath())) {
+                missing.add("structure.files.filePath");
+                continue;
+            }
+            checkJavaPackagePath(file.filePath(), expectedJavaPrefix, structure.rootPackage(), packageMismatches);
+        }
+        if (design.contract() != null) {
+            for (FileBlueprint file : design.contract().additionalFiles()) {
+                if (file == null || blank(file.filePath())) continue;
+                checkJavaPackagePath(file.filePath(), expectedJavaPrefix, structure.rootPackage(), packageMismatches);
+            }
+        }
+        missing.addAll(packageMismatches);
         if (design.contract() == null) {
             missing.add("contract");
         } else {
@@ -255,6 +274,17 @@ public class PlanningAgent extends AbstractJsonAgent {
             return objectMapper.writeValueAsString(value);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Unable to serialize planning context", e);
+        }
+    }
+
+    /** 阻止入口包名与业务源码包名错位导致的 Spring 组件/仓库扫描失败。 */
+    private static void checkJavaPackagePath(String rawPath, String expectedJavaPrefix,
+                                             String rootPackage, Set<String> mismatches) {
+        if (expectedJavaPrefix.isEmpty() || mismatches.size() >= 5) return;
+        String normalized = rawPath.trim().replace('\\', '/');
+        if (normalized.startsWith("src/main/java/") && normalized.endsWith(".java")
+                && !normalized.startsWith(expectedJavaPrefix)) {
+            mismatches.add("structure.files.filePath outside rootPackage (" + rootPackage + "): " + normalized);
         }
     }
 

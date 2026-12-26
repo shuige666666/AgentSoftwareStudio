@@ -89,9 +89,11 @@ studio:
       max-calls-without-new-evidence: 8
       max-repeated-verification-failures-after-edit: 2
     context:
-      # 估算上下文占用达到窗口的 70% 时，保留原始目标与最近三轮完整工具交互。
+      # 估算上下文占用达到窗口的 75% 时滑窗回收至 55%，保留原始目标与最近三轮完整工具交互。
       max-context-tokens: 64000
-      compact-at-percent: 70
+      max-working-context-tokens: 48000
+      compact-at-percent: 75
+      compact-target-percent: 55
       retained-model-turns: 3
       max-latest-tool-result-chars: 6000
     audit:

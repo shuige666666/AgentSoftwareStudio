@@ -64,14 +64,54 @@ public class ProjectScaffoldService {
         String className = mainClass.substring(mainClass.lastIndexOf('.') + 1);
         String packagePath = rootPackage.replace('.', '/');
         String artifactId = artifactId(data.prd == null ? null : data.prd.projectName());
+        List<String> dependencies = new ArrayList<>(List.of(
+                "spring-boot-starter-web", "spring-boot-starter-validation"));
+        String extraDependenciesXml = "";
+        if (needsJpaAndH2(data)) {
+            dependencies.add("spring-boot-starter-data-jpa");
+            dependencies.add("h2");
+            extraDependenciesXml += """
+                            <dependency>
+                                <groupId>org.springframework.boot</groupId>
+                                <artifactId>spring-boot-starter-data-jpa</artifactId>
+                            </dependency>
+                            <dependency>
+                                <groupId>com.h2database</groupId>
+                                <artifactId>h2</artifactId>
+                                <scope>runtime</scope>
+                            </dependency>
+                    """;
+        }
+        if (needsThymeleaf(data)) {
+            dependencies.add("spring-boot-starter-thymeleaf");
+            extraDependenciesXml += """
+                            <dependency>
+                                <groupId>org.springframework.boot</groupId>
+                                <artifactId>spring-boot-starter-thymeleaf</artifactId>
+                            </dependency>
+                    """;
+        }
+        if (needsWebSocket(data)) {
+            dependencies.add("spring-boot-starter-websocket");
+            extraDependenciesXml += """
+                            <dependency>
+                                <groupId>org.springframework.boot</groupId>
+                                <artifactId>spring-boot-starter-websocket</artifactId>
+                            </dependency>
+                    """;
+        }
+        dependencies.add("spring-boot-starter-test");
         ProjectScaffoldSpec spec = new ProjectScaffoldSpec(data.prd.projectName(), rootPackage, mainClass,
-                profile, List.of("spring-boot-starter-web", "spring-boot-starter-validation",
-                        "spring-boot-starter-test"));
+                profile, List.copyOf(dependencies));
         data.scaffoldSpec = spec;
 
         List<SourceCode> files = new ArrayList<>();
         String pom = loadPom().replace("<groupId>com.example</groupId>", "<groupId>" + rootPackage + "</groupId>")
                 .replace("<artifactId>generated-application</artifactId>", "<artifactId>" + artifactId + "</artifactId>");
+        if (!extraDependenciesXml.isEmpty() && pom.contains("    </dependencies>")) {
+            String normalizedXml = extraDependenciesXml.replace("\r\n", "\n").stripTrailing() + "\n";
+            pom = pom.replace("    </dependencies>", normalizedXml + "    </dependencies>");
+        }
         files.add(new SourceCode("pom.xml", "xml", pom));
         files.add(new SourceCode("src/main/java/" + packagePath + "/" + className + ".java", "java",
                 "package " + rootPackage + ";\n\n"
@@ -108,10 +148,85 @@ public class ProjectScaffoldService {
 
     private String loadPom() {
         try {
-            return new ClassPathResource(POM_TEMPLATE).getContentAsString(StandardCharsets.UTF_8);
+            return new ClassPathResource(POM_TEMPLATE).getContentAsString(StandardCharsets.UTF_8)
+                    .replace("\r\n", "\n");
         } catch (IOException e) {
             throw new IllegalStateException("Unable to load Spring Boot scaffold template", e);
         }
+    }
+
+    /** 根据规划信号预装 JPA 与 H2，避免开发模型开局手改 pom.xml。 */
+    private boolean needsJpaAndH2(SoftwareStudioWorkflowData data) {
+        if (data == null) return false;
+        if (data.structure != null) {
+            for (var file : data.structure.files()) {
+                if (file == null) continue;
+                String path = file.targetPath().toLowerCase(Locale.ROOT);
+                String text = (file.functionalityDescription() + " " + String.join(" ", file.keyMethods()))
+                        .toLowerCase(Locale.ROOT);
+                if (path.contains("/repository/") || path.contains("/entity/") || path.endsWith("repository.java")
+                        || containsAny(text, "jpa", "spring data", "hibernate", "@entity", "持久化实体")) {
+                    return true;
+                }
+            }
+        }
+        if (data.contract != null) {
+            for (var file : data.contract.additionalFiles()) {
+                if (file == null) continue;
+                String path = file.targetPath().toLowerCase(Locale.ROOT);
+                String text = file.functionalityDescription().toLowerCase(Locale.ROOT);
+                if (path.contains("/repository/") || path.contains("/entity/") || path.endsWith("repository.java")
+                        || containsAny(text, "jpa", "spring data", "hibernate", "@entity", "持久化实体")) {
+                    return true;
+                }
+            }
+        }
+        if (data.prd != null && data.prd.techStack().stream()
+                .anyMatch(item -> item != null && containsAny(item.toLowerCase(Locale.ROOT),
+                        "jpa", "hibernate", "spring data", "h2"))) {
+            return true;
+        }
+        return data.planningDesign != null && data.planningDesign.domainDesign() != null
+                && containsAny(data.planningDesign.domainDesign().toLowerCase(Locale.ROOT),
+                        "jpa", "hibernate", "@entity", "h2");
+    }
+
+    /** 根据视图契约或模板蓝图预装 Thymeleaf。 */
+    private boolean needsThymeleaf(SoftwareStudioWorkflowData data) {
+        if (data == null) return false;
+        if (data.contract != null && !data.contract.views().isEmpty()) return true;
+        if (data.structure != null && data.structure.files().stream()
+                .filter(java.util.Objects::nonNull)
+                .map(file -> file.targetPath().toLowerCase(Locale.ROOT))
+                .anyMatch(path -> path.startsWith("src/main/resources/templates/") && path.endsWith(".html"))) {
+            return true;
+        }
+        return data.prd != null && data.prd.techStack().stream()
+                .anyMatch(item -> item != null && item.toLowerCase(Locale.ROOT).contains("thymeleaf"));
+    }
+
+    /** 根据需求或蓝图明确信号预装 WebSocket。 */
+    private boolean needsWebSocket(SoftwareStudioWorkflowData data) {
+        if (data == null) return false;
+        if (data.userRequest != null && containsAny(data.userRequest.toLowerCase(Locale.ROOT), "websocket", "stomp")) {
+            return true;
+        }
+        if (data.prd != null && data.prd.techStack().stream()
+                .anyMatch(item -> item != null && containsAny(item.toLowerCase(Locale.ROOT), "websocket", "stomp"))) {
+            return true;
+        }
+        return data.structure != null && data.structure.files().stream()
+                .filter(java.util.Objects::nonNull)
+                .anyMatch(file -> containsAny(
+                        (file.targetPath() + " " + file.functionalityDescription()).toLowerCase(Locale.ROOT),
+                        "websocket", "stomp"));
+    }
+
+    private boolean containsAny(String text, String... markers) {
+        for (String marker : markers) {
+            if (text.contains(marker)) return true;
+        }
+        return false;
     }
 
     private String artifactId(String name) {

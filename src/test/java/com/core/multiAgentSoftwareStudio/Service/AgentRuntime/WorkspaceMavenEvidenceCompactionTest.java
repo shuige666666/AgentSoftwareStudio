@@ -95,7 +95,7 @@ class WorkspaceMavenEvidenceCompactionTest {
         String original = failure("./mvnw -q test -Dfile.encoding=UTF-8").toString();
         addRound(session, "test", "bash", original);
         var policy = new WorkspaceAgentLimitsConfig().getContext();
-        policy.setMaxWorkingContextTokens(3_500);
+        policy.setMaxWorkingContextTokens(2_000);
         new WorkspaceAgentContextCompactor(policy).compact(session, "bash", original, 8);
         String input = session.messages().stream().map(ToolChatMessage::content).collect(java.util.stream.Collectors.joining("\n"));
         assertFalse(input.contains("duplicate-maven-stdout"));

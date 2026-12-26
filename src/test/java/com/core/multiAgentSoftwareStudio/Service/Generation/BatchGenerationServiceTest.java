@@ -65,7 +65,7 @@ class BatchGenerationServiceTest {
 
         ArgumentCaptor<String> objective = ArgumentCaptor.forClass(String.class);
         verify(runtime).runDetailed(eq(data), any(), any(), objective.capture(), any());
-        assertTrue(objective.getValue().contains("path=/articles"));
+        assertTrue(objective.getValue().contains("POST /articles"));
         assertTrue(objective.getValue().contains("/articles/{id}/comments"));
         assertTrue(objective.getValue().startsWith(DevelopmentMilestoneObjective.projectContext(data)));
         assertFalse(objective.getValue().contains("FutureVoteTest.java"));

@@ -107,8 +107,9 @@ public class WorkspaceAgentLimitsConfig {
         private int maxLatestToolResultChars = 6_000;
         private int maxContextTokens = 64_000;
         // 工作预算与模型窗口分开，避免合法但冗长的历史拖慢开发和超时重试。
-        private int maxWorkingContextTokens = 24_000;
-        private int compactAtPercent = 70;
+        private int maxWorkingContextTokens = 48_000;
+        private int compactAtPercent = 75;
+        private int compactTargetPercent = 55;
 
         public int getRetainedModelTurns() { return retainedModelTurns; }
         public void setRetainedModelTurns(int value) { this.retainedModelTurns = requirePositive(value); }
@@ -122,6 +123,11 @@ public class WorkspaceAgentLimitsConfig {
         public void setCompactAtPercent(int value) {
             if (value < 1 || value > 100) throw new IllegalArgumentException("Context percentage must be 1-100");
             this.compactAtPercent = value;
+        }
+        public int getCompactTargetPercent() { return compactTargetPercent; }
+        public void setCompactTargetPercent(int value) {
+            if (value < 1 || value > 100) throw new IllegalArgumentException("Context percentage must be 1-100");
+            this.compactTargetPercent = value;
         }
     }
 

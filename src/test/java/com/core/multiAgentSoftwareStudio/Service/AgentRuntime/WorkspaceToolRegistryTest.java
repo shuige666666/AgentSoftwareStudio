@@ -41,6 +41,25 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class WorkspaceToolRegistryTest {
+    /** bash 执行 Maven 编译或全量测试成功后，应同步更新会话的同版本验证状态。 */
+    @Test
+    void recordBashVerificationSyncsCompileAndTestsCurrentFlags() {
+        var session = session(WorkspaceAgentMode.DEVELOPMENT, Map.of());
+        WorkspaceToolRegistry.recordBashVerification(session, "mvn -o -B -ntp compile",
+                new SandboxExecutionResult("mvn compile", 0, "BUILD SUCCESS", 10, false, null));
+        assertTrue(session.compileCurrent());
+        assertFalse(session.testsCurrent());
+
+        session.recordWrite("src/main/java/demo/App.java");
+        assertFalse(session.compileCurrent());
+
+        WorkspaceToolRegistry.recordBashVerification(session, "mvn test 2>&1 | tail -80",
+                new SandboxExecutionResult("mvn test", 0,
+                        "Tests run: 5, Failures: 0, Errors: 0, Skipped: 0\nBUILD SUCCESS", 20, false, null));
+        assertTrue(session.compileCurrent());
+        assertTrue(session.testsCurrent());
+    }
+
     /** 同文件替换按请求顺序预检，全部沿用组开始时哈希，最终只写一次。 */
     @Test
     void exactEditsStageMultipleReplacementsInOneFile() throws Exception {

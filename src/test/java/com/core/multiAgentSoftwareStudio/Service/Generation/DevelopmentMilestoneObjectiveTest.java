@@ -56,6 +56,56 @@ class DevelopmentMilestoneObjectiveTest {
         assertTrue(goal.contains("Suggested next milestone: task"));
     }
 
+    /** 真实规模规划使用紧凑 Markdown 替代 Java Record toString()，体积明显下降且保留全部语义。 */
+    @Test
+    void rendersCompactMarkdownWithoutRecordToStringAndShrinksContext() {
+        var data = new SoftwareStudioWorkflowData("生成一个简易前后端贪吃蛇小游戏");
+        data.prd = new PrdDocument("简易贪吃蛇", "浏览器游玩贪吃蛇并提交排行榜",
+                List.of("B1: 打开首页并开始游戏", "B2: 提交分数并查询排行榜"),
+                List.of("Java 17", "Spring Boot 3.2.4", "H2"),
+                List.of("昵称非空且分数非负"), List.of(), List.of());
+        List<FileBlueprint> files = new java.util.ArrayList<>();
+        for (int i = 1; i <= 15; i++) {
+            files.add(new FileBlueprint("Component" + i + ".java",
+                    "src/main/java/com/example/snake/service/Component" + i + ".java",
+                    "service", "snake-gameplay", "负责贪吃蛇第 " + i + " 项业务能力与状态校验",
+                    List.of(), List.of()));
+        }
+        data.structure = new ProjectStructure("com.example.snake", "SPRING_BOOT",
+                "com.example.snake.SnakeGameApplication", files);
+        data.contract = new ProjectContract(List.of(
+                new ApiEndpointContract("POST", "/api/game/start", "none", "StartGameResponse",
+                        "GameController", "开始新游戏", Map.of(),
+                        Map.of("rows", "int", "cols", "int", "score", "int"),
+                        Map.of("500", "init failed"), List.of("B1")),
+                new ApiEndpointContract("POST", "/api/scores", "SubmitScoreRequest", "SubmitScoreResponse",
+                        "ScoreController", "提交分数",
+                        Map.of("nickname", "string", "score", "int"),
+                        Map.of("id", "long"),
+                        Map.of("400", "invalid score"), List.of("B2"))),
+                List.of(new ViewContract("index", "src/main/resources/templates/index.html",
+                        "GameController", "游戏首页")),
+                List.of(new FrontendCallContract("src/main/resources/static/app.js",
+                        "POST", "/api/scores", "提交分数")),
+                List.of());
+
+        String legacy = "Original user request:\n" + data.userRequest + "\n\nProduct requirements:\n" + data.prd
+                + "\n\nArchitecture and file responsibilities:\n" + data.structure
+                + "\n\nRequired cross-layer contract:\n" + data.contract + "\n\n";
+        String compact = DevelopmentMilestoneObjective.projectContext(data);
+
+        assertFalse(compact.contains("FileBlueprint["));
+        assertFalse(compact.contains("ApiEndpointContract["));
+        assertFalse(compact.contains("PrdDocument["));
+        assertTrue(compact.contains("POST /api/game/start"));
+        assertTrue(compact.contains("POST /api/scores"));
+        assertTrue(compact.contains("400=invalid score"));
+        assertTrue(compact.contains("nickname=string"));
+        assertTrue(compact.contains("src/main/resources/templates/index.html"));
+        assertTrue(compact.length() <= legacy.length() * 0.65,
+                "Expected >=35% shrink, got legacy=" + legacy.length() + ", compact=" + compact.length());
+    }
+
     /** 构造包含当前范围和历史诊断的固定任务输入。 */
     private SoftwareStudioWorkflowData data(ProjectContract full, ProjectContract current) {
         var data = new SoftwareStudioWorkflowData("requested-capability");

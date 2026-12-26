@@ -50,6 +50,8 @@ public class WorkspaceToolRegistry {
             "Tests run:\\s*[1-9]\\d*,\\s*Failures:\\s*0,\\s*Errors:\\s*0");
     private static final Pattern FULL_MAVEN_TEST_COMMAND = Pattern.compile(
             "(?i)(?:^|[\\s/\\\\])mvnw?(?:\\.cmd)?\\b.*\\b(?:test|verify)\\b");
+    private static final Pattern MAVEN_COMPILE_COMMAND = Pattern.compile(
+            "(?i)(?:^|[\\s/\\\\])mvnw?(?:\\.cmd)?\\b.*\\b(?:compile|test-compile|test|verify|package)\\b");
 
     private final ObjectMapper objectMapper;
     private final DockerSandboxService sandboxService;
@@ -523,8 +525,13 @@ public class WorkspaceToolRegistry {
                 && FULL_MAVEN_TEST_COMMAND.matcher(command).find()
                 && !command.contains("-Dtest=") && !command.contains("-DskipTests")
                 && GREEN_TEST_SUMMARY.matcher(execution.output()).find()) {
-            // 只有后来跑绿全套测试才清除旧失败；单测通过不代表原错误已修复。
-            session.clearVerificationFailure();
+            // 只有后来跑绿全套测试才更新通过状态并清除旧失败；单测通过不代表原错误已修复。
+            session.recordCompilePassed();
+            session.recordTestsPassed();
+        } else if (execution.completedSuccessfully()
+                && MAVEN_COMPILE_COMMAND.matcher(command).find()
+                && !command.contains("-Dmaven.main.skip")) {
+            session.recordCompilePassed();
         }
     }
 

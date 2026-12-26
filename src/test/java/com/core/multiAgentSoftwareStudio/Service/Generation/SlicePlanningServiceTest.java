@@ -480,6 +480,30 @@ class SlicePlanningServiceTest {
         assertEquals(contract.endpoints(), plan.slices().getFirst().contract().endpoints());
     }
 
+    /** 回放 72 轮贪吃蛇：shared-support 无独立业务端点，必须被折叠而不能单独占用首里程碑。 */
+    @Test
+    void foldsSharedSupportMilestoneIntoBusinessCapability() {
+        var config = file("src/main/java/com/example/snake/config/GameConfig.java", "base", "shared-support", List.of());
+        var handler = file("src/main/java/com/example/snake/web/GlobalExceptionHandler.java", "base", "shared-support", List.of());
+        var errorDto = file("src/main/java/com/example/snake/dto/ApiErrorResponse.java", "base", "shared-support", List.of());
+        var gameController = file("src/main/java/com/example/snake/controller/GameController.java", "controller", "snake-gameplay", List.of());
+        var scoreController = file("src/main/java/com/example/snake/controller/ScoreController.java", "controller", "score-leaderboard", List.of());
+        ProjectStructure structure = new ProjectStructure("com.example.snake", "SPRING_BOOT",
+                "com.example.snake.SnakeGameApplication",
+                List.of(config, handler, errorDto, gameController, scoreController));
+        ProjectContract contract = new ProjectContract(List.of(
+                new ApiEndpointContract("POST", "/api/game/start", "", "", "GameController", "start"),
+                new ApiEndpointContract("POST", "/api/scores", "", "", "ScoreController", "submit"),
+                new ApiEndpointContract("GET", "/api/scores/top", "", "", "ScoreController", "top")),
+                List.of(), List.of(), List.of());
+
+        var plan = service.createPlan(structure, contract);
+
+        assertTrue(plan.slices().stream().noneMatch(slice -> slice.id().equals("shared-support")));
+        assertEquals(2, plan.slices().size());
+        assertTrue(plan.slices().stream().anyMatch(slice -> slice.ownedFiles().contains(handler.targetPath())));
+    }
+
     private FileBlueprint file(String path, String layer, String batchName, List<String> dependencies) {
         return new FileBlueprint(
                 java.nio.file.Path.of(path).getFileName().toString(), path, layer, batchName,

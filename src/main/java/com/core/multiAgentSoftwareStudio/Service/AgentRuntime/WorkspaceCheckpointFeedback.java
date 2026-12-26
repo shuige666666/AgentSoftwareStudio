@@ -22,8 +22,18 @@ public final class WorkspaceCheckpointFeedback {
             session.recordBehaviorFeedback(result.behavior().passed() ? "" :
                     behaviorFailures(result.behavior(), result.sourceHash(), result.reportPath()));
         }
-        if ("PASSED".equals(result.status()) || result.build() != null && result.test() != null
-                && result.build().passed() && result.test().passed()) {
+        boolean buildPassed = result.build() != null && result.build().passed();
+        boolean testPassed = result.test() != null && result.test().passed();
+        if (buildPassed) {
+            session.recordCompilePassed();
+        }
+        if (testPassed) {
+            session.recordTestsPassed();
+        }
+        if ("final".equals(result.scope()) && result.contractPassed() && buildPassed && testPassed) {
+            session.recordContractPassed();
+        }
+        if ("PASSED".equals(result.status()) || buildPassed && testPassed) {
             session.clearVerificationFailure();
         } else if (!"BLOCKED".equals(result.status()) && !result.failureOutput().isBlank()) {
             session.recordVerificationFailure("checkpoint " + result.scope() + ": " + result.failureOutput());

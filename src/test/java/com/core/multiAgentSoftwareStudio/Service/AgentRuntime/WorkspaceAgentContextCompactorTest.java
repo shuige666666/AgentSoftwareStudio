@@ -33,7 +33,7 @@ class WorkspaceAgentContextCompactorTest {
         addRound(session, "source", "read_files", "{}", range(1, 260, "current", source.replace("\n", "\\n")));
         addRound(session, "dto", "read_files", "{}", "{\"files\":[{\"path\":\"Dto.java\",\"sha256\":\"dto\",\"content\":\"small dto\"}]}");
         var policy = new WorkspaceAgentLimitsConfig().getContext();
-        policy.setMaxWorkingContextTokens(8_000);
+        policy.setMaxWorkingContextTokens(5_000);
         var compacted = new WorkspaceAgentContextCompactor(policy).compact(session, "read_files",
                 session.messages().getLast().content(), 8);
         assertTrue(compacted.withinWorkingBudget());
@@ -55,7 +55,7 @@ class WorkspaceAgentContextCompactorTest {
         addRound(session, "current", "read_files", "{}",
                 range(1, 260, "current-hash", "current-source-for-repair\\n".repeat(260)));
         var policy = new WorkspaceAgentLimitsConfig().getContext();
-        policy.setMaxWorkingContextTokens(8_000);
+        policy.setMaxWorkingContextTokens(5_000);
         var compactor = new WorkspaceAgentContextCompactor(policy);
         var compacted = compactor.compact(session, "read_files", session.messages().getLast().content(), 8);
         assertTrue(compacted.withinWorkingBudget());
@@ -519,7 +519,7 @@ class WorkspaceAgentContextCompactorTest {
         addRound(session, "older", "read_files", "{}", range(1, 160, "same", older));
         addRound(session, "fresh", "read_files", "{}", range(161, 410, "same", fresh));
         var policy = new WorkspaceAgentLimitsConfig().getContext();
-        policy.setMaxWorkingContextTokens(3_700);
+        policy.setMaxWorkingContextTokens(2_200);
 
         var result = new WorkspaceAgentContextCompactor(policy).compact(session, "read_files",
                 session.messages().getLast().content(), 12);

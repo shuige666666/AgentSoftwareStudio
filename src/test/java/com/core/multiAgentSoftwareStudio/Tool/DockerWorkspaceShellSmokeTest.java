@@ -55,6 +55,10 @@ class DockerWorkspaceShellSmokeTest {
             assertTrue(absoluteCwd.execution().completedSuccessfully());
             assertTrue(absoluteCwd.execution().output().contains("/workspace"));
 
+            var hostResolution = sandbox.runWorkspaceCommand(shell, "getent hosts \"$(hostname)\"", "/workspace", 30_000);
+            assertTrue(hostResolution.execution().completedSuccessfully(), hostResolution.execution().output());
+            assertTrue(hostResolution.execution().output().contains("127.0.0.1"), hostResolution.execution().output());
+
             // Maven 能启动 JVM 不代表 java / jar 在 PATH 中；覆盖登录 shell 曾抹去镜像 PATH 的缺陷。
             var javaTools = sandbox.runWorkspaceCommand(shell,
                     "command -v java && command -v jar && java -version && jar --version",

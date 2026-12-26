@@ -1,9 +1,11 @@
 package com.core.multiAgentSoftwareStudio.Service.AgentRuntime;
 
 import com.core.multiAgentSoftwareStudio.Config.WorkspaceAgentLimitsConfig;
+import com.core.multiAgentSoftwareStudio.Model.Tool.ToolCall;
 import com.core.multiAgentSoftwareStudio.Model.Tool.ToolChatMessage;
 import com.core.multiAgentSoftwareStudio.Service.Generation.DevelopmentMilestoneObjective;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
@@ -91,14 +93,19 @@ final class WorkspaceAgentContextCompactor {
         summarizeMavenDiagnostics(recent, toolNames);
         // 重试时即使尚未达到预算，也移出已有的大段读取，避免再次原样发送超时请求。
         if (retry) omitAllReadBodies(recent, toolNames);
-        while (!recent.isEmpty() && estimatedTokens(join(pinned, recent)) > workingBudget()) {
+        long target = (retry || resumed) ? workingBudget()
+                : Math.min(workingBudget(),
+                Math.max(1L, (long) policy.getMaxContextTokens() * policy.getCompactTargetPercent() / 100));
+        while (!recent.isEmpty() && estimatedTokens(join(pinned, recent)) > target) {
             if (omitOldReadMetadataRound(recent)) continue;
             // 验证失败已进入权威摘要，大报告整轮移出，避免先清空源码正文再丢掉同一报告。
             if (omitLargeCheckpointRound(recent)) continue;
             // 没有落盘的失败编辑已保留诊断，不能让旧补丁参数优先挤出刚读到的修复源码。
             if (omitRejectedEditRound(recent)) continue;
-            // 先移出单个大读取的正文，保留同轮其他文件及真实工具配对。
-            if (omitLargestReadBody(recent, toolNames)) continue;
+            // 已落盘的旧写工具大参数保留路径摘要即可，优先释放空间给当前读取正文。
+            if (summarizeOldSuccessfulWriteArguments(recent)) continue;
+            // 仅裁剪更早轮次的读正文，绝不在还有旧轮次时擦除最新一轮刚返回的读取内容。
+            if (omitOlderReadBody(recent, toolNames)) continue;
             int next = -1;
             for (int index = 1; index < recent.size(); index++) {
                 if ("assistant".equals(recent.get(index).role())) {
@@ -109,11 +116,11 @@ final class WorkspaceAgentContextCompactor {
             if (next >= 0) {
                 recent.subList(0, next).clear();
             } else {
-                // 最近一轮读取超出预算时只留下文件元信息，要求后续按行重新读取。
-                List<ToolChatMessage> reduced = new ArrayList<>(recent);
-                omitAllReadBodies(reduced, toolNames);
-                if (!reduced.equals(recent)) recent = reduced;
-                else recent.clear(); // 大补丁等已执行轮次整体移出，不伪造部分工具参数。
+                // 仅剩最后一轮时，绝不为了凑低水位而删掉刚读到的正文。
+                if (estimatedTokens(join(pinned, recent)) <= workingBudget()) break;
+                // 单轮本身超过硬预算时先裁剪单个超大文件正文，保留同轮小文件。
+                if (omitLargestReadBodyBefore(recent, toolNames, recent.size())) continue;
+                recent.clear(); // 单轮超大补丁等已执行轮次整体移出，不伪造部分工具参数。
             }
         }
 
@@ -253,43 +260,111 @@ final class WorkspaceAgentContextCompactor {
         return false;
     }
 
-    /** 先回收旧正文，最后处理刚完成的读取，避免模型尚未使用新证据就将其移出。 */
-    private boolean omitLargestReadBody(List<ToolChatMessage> messages, Map<String, String> toolNames) {
+    /** 仅折叠更早轮次中已成功落盘的写工具大参数，保持 tool_call_id 配对与合法 JSON。 */
+    private boolean summarizeOldSuccessfulWriteArguments(List<ToolChatMessage> messages) {
+        int latestAssistantIndex = -1;
+        for (int index = messages.size() - 1; index >= 0; index--) {
+            if ("assistant".equals(messages.get(index).role())) {
+                latestAssistantIndex = index;
+                break;
+            }
+        }
+        if (latestAssistantIndex <= 0) return false;
+        Map<String, String> toolResults = new HashMap<>();
+        for (var message : messages) {
+            if ("tool".equals(message.role())) toolResults.put(message.toolCallId(), message.content());
+        }
+        for (int index = 0; index < latestAssistantIndex; index++) {
+            var message = messages.get(index);
+            if (!"assistant".equals(message.role()) || message.toolCalls().isEmpty()) continue;
+            List<ToolCall> updated = null;
+            for (int callIndex = 0; callIndex < message.toolCalls().size(); callIndex++) {
+                ToolCall call = message.toolCalls().get(callIndex);
+                if (!Set.of("apply_patch", "apply_edits", "write_file").contains(call.name())) continue;
+                String rawArgs = call.arguments() == null ? "" : call.arguments();
+                if (rawArgs.length() <= 800 || rawArgs.startsWith("{\"compacted\":true")) continue;
+                String response = toolResults.get(call.id());
+                if (response == null) continue;
+                try {
+                    var result = MAPPER.readTree(response);
+                    if (!hasWrites(result) || !result.path("error").asText("").isBlank()) continue;
+                    ObjectNode summary = MAPPER.createObjectNode();
+                    summary.put("compacted", true);
+                    summary.put("tool", call.name());
+                    ArrayNode files = summary.putArray("files");
+                    if (result.path("applied").isArray()) {
+                        result.path("applied").forEach(item -> {
+                            if (item.isTextual()) files.add(item.asText());
+                        });
+                    }
+                    if (files.isEmpty() && result.path("changedFiles").isArray()) {
+                        result.path("changedFiles").forEach(item -> {
+                            if (item.isTextual()) files.add(item.asText());
+                        });
+                    }
+                    summary.put("originalChars", rawArgs.length());
+                    summary.put("note", "Applied to disk in an earlier turn.");
+                    if (updated == null) updated = new ArrayList<>(message.toolCalls());
+                    updated.set(callIndex, new ToolCall(call.id(), call.name(), summary.toString()));
+                } catch (Exception ignored) {
+                    // 非标准工具响应无法证明已成功落盘，保持原参数。
+                }
+            }
+            if (updated != null) {
+                messages.set(index, ToolChatMessage.assistant(message.content(), updated));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 仅回收更早轮次的读正文，绝不擦除最新一轮尚未被模型消费的读取结果。 */
+    private boolean omitOlderReadBody(List<ToolChatMessage> messages, Map<String, String> toolNames) {
         List<Integer> turns = new ArrayList<>();
         for (int index = 0; index < messages.size(); index++) {
             if ("assistant".equals(messages.get(index).role())) turns.add(index);
         }
+        if (turns.isEmpty()) return false;
         int preferredStart = turns.get(Math.max(0, turns.size() - policy.getRetainedModelTurns()));
         int latestStart = turns.getLast();
-        // 最近三轮内部也区分先后；新读取较大不代表它应当先于旧片段被丢弃。
-        for (int beforeIndex : List.of(preferredStart, latestStart, messages.size())) {
-            int selectedIndex = -1;
-            int largest = 0;
-            ObjectNode selectedResult = null;
-            ObjectNode selectedFile = null;
-            for (int index = 0; index < messages.size(); index++) {
-                var message = messages.get(index);
-                if (index >= beforeIndex || !"tool".equals(message.role())
-                        || !isRead(toolNames.get(message.toolCallId()))) continue;
-                try {
-                    ObjectNode result = (ObjectNode) MAPPER.readTree(message.content());
-                    for (var entry : result.path("files")) {
-                        if (entry instanceof ObjectNode file && file.has("content")
-                                && file.path("content").asText().length() > largest) {
-                            largest = file.path("content").asText().length();
-                            selectedIndex = index; selectedResult = result; selectedFile = file;
-                        }
+        // 最近三轮内部也区分先后；严格排除 latestStart 之后（最新一轮）的正文。
+        for (int beforeIndex : List.of(preferredStart, latestStart)) {
+            if (omitLargestReadBodyBefore(messages, toolNames, beforeIndex)) return true;
+        }
+        return false;
+    }
+
+    /** 在指定消息索引之前移出最大的单个文件正文，保留同轮其他文件及工具配对。 */
+    private boolean omitLargestReadBodyBefore(List<ToolChatMessage> messages, Map<String, String> toolNames,
+                                              int beforeIndex) {
+        int selectedIndex = -1;
+        int largest = 0;
+        ObjectNode selectedResult = null;
+        ObjectNode selectedFile = null;
+        for (int index = 0; index < messages.size(); index++) {
+            var message = messages.get(index);
+            if (index >= beforeIndex || !"tool".equals(message.role())
+                    || !isRead(toolNames.get(message.toolCallId()))) continue;
+            try {
+                ObjectNode result = (ObjectNode) MAPPER.readTree(message.content());
+                for (var entry : result.path("files")) {
+                    if (entry instanceof ObjectNode file && file.has("content")
+                            && file.path("content").asText().length() > largest) {
+                        largest = file.path("content").asText().length();
+                        selectedIndex = index;
+                        selectedResult = result;
+                        selectedFile = file;
                     }
-                } catch (Exception ignored) {
-                    // 非标准工具响应保持原文，后续按完整轮次回收。
                 }
+            } catch (Exception ignored) {
+                // 非标准工具响应保持原文，后续按完整轮次回收。
             }
-            if (selectedIndex >= 0) {
-                omitBody(selectedFile);
-                var message = messages.get(selectedIndex);
-                messages.set(selectedIndex, ToolChatMessage.tool(message.toolCallId(), selectedResult.toString()));
-                return true;
-            }
+        }
+        if (selectedIndex >= 0) {
+            omitBody(selectedFile);
+            var message = messages.get(selectedIndex);
+            messages.set(selectedIndex, ToolChatMessage.tool(message.toolCallId(), selectedResult.toString()));
+            return true;
         }
         return false;
     }
@@ -432,11 +507,11 @@ final class WorkspaceAgentContextCompactor {
         }
     }
 
-    /** 明确标记读取已经成为历史，旧哈希不能直接代表当前磁盘版本。 */
+    /** 明确标记较早读取已在压缩中省略，避免误导模型无条件重读。 */
     private void omitBody(ObjectNode file) {
         file.remove("content");
         file.put("contentOmitted", true);
-        file.put("historyNote", "Historical read metadata, not current editable text. Re-read the file with read_files (startLine/endLine) or read_planning.");
+        file.put("historyNote", "Older read omitted during compaction; call read_files only if you still need this file.");
     }
 
     /** 工作预算不能大于配置的窗口；必需目标过大时保留事实并由审计明确报告。 */
@@ -456,16 +531,28 @@ final class WorkspaceAgentContextCompactor {
         return result;
     }
 
-    /** 两字符一 token 的保守估算用于工作预算，不代替供应商计费用量。 */
+    /** 区分 ASCII/代码与中文字符估算 token，避免把 48k 字符代码过早误算为 24k token。 */
     static long estimatedTokens(List<ToolChatMessage> messages) {
-        long characters = 0;
+        long tokens = 0;
         for (ToolChatMessage message : messages) {
-            characters += message.content().length() + 32L;
+            tokens += estimateTextTokens(message.content()) + 16L;
             for (var call : message.toolCalls()) {
-                characters += call.name().length() + call.arguments().length() + 32L;
+                tokens += estimateTextTokens(call.name()) + estimateTextTokens(call.arguments()) + 16L;
             }
         }
-        return (characters + 1) / 2;
+        return tokens;
+    }
+
+    /** ASCII 约 3.5 字符/token，非 ASCII 约 1.5 字符/token（向上取整保持保守）。 */
+    static long estimateTextTokens(String text) {
+        if (text == null || text.isEmpty()) return 0L;
+        long ascii = 0L;
+        long nonAscii = 0L;
+        for (int index = 0; index < text.length(); index++) {
+            if (text.charAt(index) < 128) ascii++;
+            else nonAscii++;
+        }
+        return (ascii * 2L + 6L) / 7L + (nonAscii * 2L + 2L) / 3L;
     }
 
     /** 目标、验证失败、当前写入版本及剩余预算始终保留，不把最新读取正文再复制一份。 */
@@ -494,8 +581,8 @@ final class WorkspaceAgentContextCompactor {
                 - latest real tool result:
                 %s
                 %s
-                Re-read current files before editing; omitted bodies and historical hashes are not current editable text.
-                Use read_planning for the complete public contract and read_files line ranges for exact source.
+                Omitted older tool details remain on disk; only read files whose current content is not already shown below.
+                Use read_planning for complete planning files and read_files line ranges when needed.
                 """.formatted(session.mode(), session.changedFiles(), session.writeVersion(),
                 session.compileCurrent(), session.testsCurrent(), session.contractCurrent(),
                 checkpointOverview(session),
