@@ -27,8 +27,6 @@ public class PlanningNodeService {
     public SoftwareStudioWorkflowData design(SoftwareStudioWorkflowData data, Consumer<String> logger) {
         logger.accept("2. PlanningAgent is designing architecture and public contract.");
         data.planningDesign = planningAgent.design(data.userRequest, data.prd);
-        data.structure = data.planningDesign.toProjectStructure();
-        data.contract = data.planningDesign.toProjectContract();
         logger.accept("   Design ready: rootPackage=" + data.planningDesign.rootPackage()
                 + ", endpoints=" + data.planningDesign.endpoints().size()
                 + ", pages=" + data.planningDesign.pages().size() + ".");

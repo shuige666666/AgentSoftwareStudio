@@ -3,9 +3,7 @@ package com.core.multiAgentSoftwareStudio.Service.Generation;
 import com.core.multiAgentSoftwareStudio.Model.Generation.Contract.PageContract;
 import com.core.multiAgentSoftwareStudio.Model.Generation.PlanningDesign;
 import com.core.multiAgentSoftwareStudio.Model.Generation.PrdDocument;
-import com.core.multiAgentSoftwareStudio.Model.Generation.ProjectProfile;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.SandboxExecutionResult;
-import com.core.multiAgentSoftwareStudio.Service.Contract.ProjectProfileService;
 import com.core.multiAgentSoftwareStudio.Service.Source.SourceCodePathService;
 import com.core.multiAgentSoftwareStudio.Service.Workflow.SoftwareStudioWorkflowData;
 import com.core.multiAgentSoftwareStudio.Service.Workspace.WorkspaceService;
@@ -35,9 +33,7 @@ class ProjectScaffoldServiceTest {
         DockerSandboxService sandbox = mock(DockerSandboxService.class);
         when(sandbox.runCompileInSandboxWithResult(any(), eq("SPRING_BOOT")))
                 .thenReturn(new SandboxExecutionResult("mvn -DskipTests compile", 0, "BUILD SUCCESS", 100, false, null));
-        ProjectProfileService profiles = mock(ProjectProfileService.class);
-        when(profiles.resolve(any())).thenReturn(ProjectProfile.java17SpringBoot());
-        ProjectScaffoldService service = new ProjectScaffoldService(profiles,
+        ProjectScaffoldService service = new ProjectScaffoldService(
                 new WorkspaceService(new SourceCodePathService()), sandbox);
         SoftwareStudioWorkflowData data = new SoftwareStudioWorkflowData("投票");
         data.projectPath = project.toString();
@@ -45,7 +41,6 @@ class ProjectScaffoldServiceTest {
         data.planningDesign = new PlanningDesign("SPRING_BOOT", "com.example.polls",
                 "com.example.polls.PollsApplication", List.of("web", "validation"),
                 "In-memory polls", List.of(), List.of(), Map.of());
-        data.structure = data.planningDesign.toProjectStructure();
 
         service.bootstrap(data, message -> { });
 
@@ -67,9 +62,7 @@ class ProjectScaffoldServiceTest {
         DockerSandboxService sandbox = mock(DockerSandboxService.class);
         when(sandbox.runCompileInSandboxWithResult(any(), eq("SPRING_BOOT")))
                 .thenReturn(new SandboxExecutionResult("mvn -DskipTests compile", 0, "BUILD SUCCESS", 100, false, null));
-        ProjectProfileService profiles = mock(ProjectProfileService.class);
-        when(profiles.resolve(any())).thenReturn(ProjectProfile.java17SpringBoot());
-        ProjectScaffoldService service = new ProjectScaffoldService(profiles,
+        ProjectScaffoldService service = new ProjectScaffoldService(
                 new WorkspaceService(new SourceCodePathService()), sandbox);
         SoftwareStudioWorkflowData data = new SoftwareStudioWorkflowData("简易便签");
         data.projectPath = project.toString();
@@ -78,7 +71,6 @@ class ProjectScaffoldServiceTest {
                 "com.example.notes.NotesApplication", List.of("web", "validation", "jpa", "h2"),
                 "Notes entity in H2", List.of(),
                 List.of(new PageContract("/", "THYMELEAF", "Home page")), Map.of());
-        data.structure = data.planningDesign.toProjectStructure();
 
         service.bootstrap(data, message -> { });
 
@@ -96,9 +88,7 @@ class ProjectScaffoldServiceTest {
         DockerSandboxService sandbox = mock(DockerSandboxService.class);
         when(sandbox.runCompileInSandboxWithResult(any(), eq("SPRING_BOOT")))
                 .thenReturn(new SandboxExecutionResult("mvn -DskipTests compile", 0, "BUILD SUCCESS", 100, false, null));
-        ProjectProfileService profiles = mock(ProjectProfileService.class);
-        when(profiles.resolve(any())).thenReturn(ProjectProfile.java17SpringBoot());
-        ProjectScaffoldService service = new ProjectScaffoldService(profiles,
+        ProjectScaffoldService service = new ProjectScaffoldService(
                 new WorkspaceService(new SourceCodePathService()), sandbox);
         SoftwareStudioWorkflowData data = new SoftwareStudioWorkflowData("实时贪吃蛇");
         data.projectPath = project.toString();
@@ -106,7 +96,6 @@ class ProjectScaffoldServiceTest {
         data.planningDesign = new PlanningDesign("SPRING_BOOT", "com.example.snake",
                 "com.example.snake.SnakeApplication", List.of("web", "websocket"),
                 "WebSocket game", List.of(), List.of(), Map.of());
-        data.structure = data.planningDesign.toProjectStructure();
 
         service.bootstrap(data, message -> { });
 

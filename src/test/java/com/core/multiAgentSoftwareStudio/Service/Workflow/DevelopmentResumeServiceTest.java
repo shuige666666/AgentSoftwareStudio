@@ -2,8 +2,6 @@ package com.core.multiAgentSoftwareStudio.Service.Workflow;
 
 import com.core.multiAgentSoftwareStudio.Model.Generation.PlanningDesign;
 import com.core.multiAgentSoftwareStudio.Model.Generation.PrdDocument;
-import com.core.multiAgentSoftwareStudio.Model.Generation.ProjectProfile;
-import com.core.multiAgentSoftwareStudio.Service.Contract.ProjectProfileService;
 import com.core.multiAgentSoftwareStudio.Service.Source.SourceCodePathService;
 import com.core.multiAgentSoftwareStudio.Service.Workspace.WorkspaceService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -52,9 +50,7 @@ class DevelopmentResumeServiceTest {
         Files.createDirectories(code.getParent());
         Files.writeString(code, "package demo; class App {}", StandardCharsets.UTF_8);
 
-        ProjectProfileService profiles = mock(ProjectProfileService.class);
-        when(profiles.resolve(any())).thenReturn(ProjectProfile.java17SpringBoot());
-        var service = new DevelopmentResumeService(mapper, runStateService, profiles,
+        var service = new DevelopmentResumeService(mapper, runStateService,
                 new WorkspaceService(new SourceCodePathService()));
 
         var resumed = service.loadResolved(root);

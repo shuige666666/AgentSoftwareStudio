@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /** 提取本轮 Surefire 的失败证据，不以自编测试替代独立业务判卷。 */
-final class SurefireFailureFeedback {
+public final class SurefireFailureFeedback {
     private static final Pattern FRAME = Pattern.compile(
             "(?m)^\\s*at ([\\w.$]+)\\.([\\w$<>]+)\\(([^:()]+\\.java):(\\d+)\\)");
     private static final long MAX_REPORT_BYTES = 4L * 1024 * 1024;
@@ -27,7 +27,7 @@ final class SurefireFailureFeedback {
     private SurefireFailureFeedback() { }
 
     /** 记录执行前的报告版本，避免把旧测试报告当成当前失败。 */
-    static Map<Path, FileTime> snapshot(Path root) {
+    public static Map<Path, FileTime> snapshot(Path root) {
         Map<Path, FileTime> reports = new LinkedHashMap<>();
         Path directory = root.resolve("target/surefire-reports");
         if (!Files.isDirectory(directory)) return reports;
@@ -46,7 +46,7 @@ final class SurefireFailureFeedback {
     }
 
     /** 只读取新建或本轮更新的报告，保留实际失败消息和首个项目源码栈帧。 */
-    static String read(Path root, Map<Path, FileTime> before) {
+    public static String read(Path root, Map<Path, FileTime> before) {
         List<Failure> failures = new ArrayList<>();
         for (var entry : snapshot(root).entrySet()) {
             if (Objects.equals(before.get(entry.getKey()), entry.getValue())) continue;

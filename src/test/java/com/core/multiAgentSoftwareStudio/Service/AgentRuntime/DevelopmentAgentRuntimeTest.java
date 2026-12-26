@@ -12,6 +12,7 @@ import com.core.multiAgentSoftwareStudio.Model.Workflow.VerificationStatus;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.VerificationStepResult;
 import com.core.multiAgentSoftwareStudio.Service.Metric.LlmUsageMetricsService;
 import com.core.multiAgentSoftwareStudio.Service.Source.SourceCodePathService;
+import com.core.multiAgentSoftwareStudio.Service.Verification.ProjectVerificationService;
 import com.core.multiAgentSoftwareStudio.Service.Workflow.SoftwareStudioWorkflowData;
 import com.core.multiAgentSoftwareStudio.Service.Workspace.WorkspaceService;
 import com.core.multiAgentSoftwareStudio.Tool.DockerSandboxService;
@@ -38,7 +39,7 @@ class DevelopmentAgentRuntimeTest {
     @Test
     void feedsBackFinishFailureAndCompletesAfterFixInSameSession() throws Exception {
         ObjectMapper mapper = new ObjectMapper();
-        WorkspaceCheckpointService verifier = mock(WorkspaceCheckpointService.class);
+        ProjectVerificationService verifier = mock(ProjectVerificationService.class);
         var failBuild = new VerificationStepResult(VerificationStage.BUILD, VerificationStatus.FAILED,
                 FailureKind.MAIN_COMPILE, "mvn", 1, 10, TestSummary.empty(), "missing semicolon");
         var okBuild = new VerificationStepResult(VerificationStage.BUILD, VerificationStatus.PASSED,
@@ -46,11 +47,11 @@ class DevelopmentAgentRuntimeTest {
         var okTest = new VerificationStepResult(VerificationStage.TEST, VerificationStatus.PASSED,
                 FailureKind.NONE, "mvn test", 0, 10, new TestSummary(2, 0, 0, 0, true), "ok");
         when(verifier.verifyFinal(any(), any()))
-                .thenReturn(new WorkspaceCheckpointService.CheckpointResult("final", "FAILED", "h1", "s", "r",
-                        failBuild, VerificationStepResult.notRun(VerificationStage.TEST), false, List.of(),
-                        "missing semicolon on App.java", false, false))
-                .thenReturn(new WorkspaceCheckpointService.CheckpointResult("final", "PASSED", "h2", "s", "r",
-                        okBuild, okTest, true, List.of(), "", true, false));
+                .thenReturn(new ProjectVerificationService.VerificationReport("FAILED", "h1", "s", "r",
+                        failBuild, VerificationStepResult.notRun(VerificationStage.TEST), false, false, "NOT_RUN",
+                        false, List.of(), null, "missing semicolon on App.java", false))
+                .thenReturn(new ProjectVerificationService.VerificationReport("PASSED", "h2", "s", "r",
+                        okBuild, okTest, true, true, "PASSED (/)", true, List.of(), null, "", true));
 
         AtomicInteger turn = new AtomicInteger();
         ToolCallingModel model = (messages, defs) -> switch (turn.incrementAndGet()) {
@@ -83,13 +84,13 @@ class DevelopmentAgentRuntimeTest {
     void triggersVerificationOnPlainTextStopAndStopsOnReadOnlyStagnation() throws Exception {
         Files.writeString(projectRoot.resolve("pom.xml"), "<project/>");
         ObjectMapper mapper = new ObjectMapper();
-        WorkspaceCheckpointService verifier = mock(WorkspaceCheckpointService.class);
+        ProjectVerificationService verifier = mock(ProjectVerificationService.class);
         var failBuild = new VerificationStepResult(VerificationStage.BUILD, VerificationStatus.FAILED,
                 FailureKind.MAIN_COMPILE, "mvn", 1, 10, TestSummary.empty(), "still failing");
         when(verifier.verifyFinal(any(), any())).thenReturn(
-                new WorkspaceCheckpointService.CheckpointResult("final", "FAILED", "h1", "s", "r",
-                        failBuild, VerificationStepResult.notRun(VerificationStage.TEST), false, List.of(),
-                        "still failing", false, false));
+                new ProjectVerificationService.VerificationReport("FAILED", "h1", "s", "r",
+                        failBuild, VerificationStepResult.notRun(VerificationStage.TEST), false, false, "NOT_RUN",
+                        false, List.of(), null, "still failing", false));
 
         AtomicInteger turn = new AtomicInteger();
         ToolCallingModel model = (messages, defs) -> {
@@ -120,7 +121,7 @@ class DevelopmentAgentRuntimeTest {
     }
 
     private DevelopmentAgentRuntime buildRuntime(ToolCallingModel model,
-                                                 WorkspaceCheckpointService verifier,
+                                                 ProjectVerificationService verifier,
                                                  ObjectMapper mapper,
                                                  int maxTurns, int maxTools) {
         WorkspaceAgentLimitsConfig limits = new WorkspaceAgentLimitsConfig();
@@ -130,7 +131,7 @@ class DevelopmentAgentRuntimeTest {
     }
 
     private DevelopmentAgentRuntime buildRuntime(ToolCallingModel model,
-                                                 WorkspaceCheckpointService verifier,
+                                                 ProjectVerificationService verifier,
                                                  ObjectMapper mapper,
                                                  WorkspaceAgentLimitsConfig limits) {
         WorkspaceAgentAuditConfig auditConfig = new WorkspaceAgentAuditConfig();

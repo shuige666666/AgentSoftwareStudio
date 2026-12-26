@@ -3,7 +3,6 @@ package com.core.multiAgentSoftwareStudio.Service.Workflow;
 import com.core.multiAgentSoftwareStudio.Model.Generation.PlanningDesign;
 import com.core.multiAgentSoftwareStudio.Model.Generation.PrdDocument;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.RunState;
-import com.core.multiAgentSoftwareStudio.Service.Contract.ProjectProfileService;
 import com.core.multiAgentSoftwareStudio.Service.Workspace.WorkspaceService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -16,22 +15,19 @@ import java.nio.file.Path;
 
 /**
  * V2 轻量磁盘续接服务：读取 .software-studio/{user-request.md, prd.json, design.json, run-state.json}
- * 以及磁盘上的最新源码，不依赖里程碑状态机或历史对话重放。
+ * 以及磁盘最新源码。
  */
 @Service
 public class DevelopmentResumeService {
     private final ObjectMapper mapper;
     private final RunStateService runStateService;
-    private final ProjectProfileService profiles;
     private final WorkspaceService workspace;
 
     public DevelopmentResumeService(ObjectMapper mapper,
                                     RunStateService runStateService,
-                                    ProjectProfileService profiles,
                                     WorkspaceService workspace) {
         this.mapper = mapper;
         this.runStateService = runStateService;
-        this.profiles = profiles;
         this.workspace = workspace;
     }
 
@@ -70,9 +66,6 @@ public class DevelopmentResumeService {
         }
         data.prd = read(metadata, "prd.json", PrdDocument.class);
         data.planningDesign = read(metadata, "design.json", PlanningDesign.class);
-        data.structure = data.planningDesign.toProjectStructure();
-        data.contract = data.planningDesign.toProjectContract();
-        data.projectProfile = profiles.resolve(data.structure);
 
         RunState state = runStateService.load(root);
         data.developmentModelTurnsUsed = state.modelTurnsUsed();

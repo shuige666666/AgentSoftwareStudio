@@ -289,6 +289,115 @@ public class DockerSandboxService {
     }
 
     /**
+     * 门禁 3：在断网隔离容器内真实启动打包好的 Spring Boot JAR，等待就绪并用 JDK 17 内建 HTTP 探针访问 127.0.0.1。
+     * 不暴露宿主机端口、不依赖容器内 curl/python、结束后立即清理进程与容器。
+     */
+    public SandboxExecutionResult runSpringBootSmoke(Path source, List<String> probePaths) {
+        String command = buildSpringBootSmokeCommand(probePaths);
+        WorkspaceShell shell = null;
+        try {
+            shell = startWorkspaceShell(source);
+            WorkspaceCommandResult result = runWorkspaceCommand(shell, command, "/workspace", 90_000);
+            String output = Files.readString(Path.of(result.logPath()), StandardCharsets.UTF_8);
+            SandboxExecutionResult execution = result.execution();
+            return new SandboxExecutionResult("spring-boot-runtime-smoke", execution.exitCode(), output,
+                    execution.durationMillis(), execution.timedOut(), execution.infrastructureError());
+        } catch (IOException | RuntimeException e) {
+            return new SandboxExecutionResult("spring-boot-runtime-smoke", null, String.valueOf(e.getMessage()), 0,
+                    false, "Isolated runtime smoke failed: " + e.getMessage());
+        } finally {
+            closeWorkspaceShell(shell);
+        }
+    }
+
+    /** 构造断网容器内 Spring Boot 启动 + HTTP 冒烟脚本（供零 Docker 单测校验）。 */
+    static String buildSpringBootSmokeCommand(List<String> probePaths) {
+        List<String> safePaths = new java.util.ArrayList<>();
+        if (probePaths != null) {
+            for (String p : probePaths) {
+                if (p == null) continue;
+                String trimmed = p.trim();
+                if (trimmed.startsWith("/") && !trimmed.contains("{") && !trimmed.contains("}")
+                        && trimmed.matches("^/[A-Za-z0-9._/~-]*$") && !safePaths.contains(trimmed)) {
+                    safePaths.add(trimmed);
+                    if (safePaths.size() >= 5) break;
+                }
+            }
+        }
+        if (safePaths.isEmpty()) {
+            safePaths.add("/");
+        }
+        StringBuilder pathArgs = new StringBuilder();
+        for (String p : safePaths) {
+            pathArgs.append(" '").append(p).append('\'');
+        }
+        return """
+                set -eu
+                JAR=$(find /workspace/target -maxdepth 1 -type f -name '*.jar' ! -name '*.original' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)
+                if [ -z "$JAR" ]; then
+                  echo "SMOKE_ERROR: No runnable Spring Boot JAR found in /workspace/target"
+                  exit 2
+                fi
+                cat <<'EOF' > /tmp/SmokeProbe.java
+                import java.net.URI;
+                import java.net.http.HttpClient;
+                import java.net.http.HttpRequest;
+                import java.net.http.HttpResponse;
+                import java.time.Duration;
+
+                public class SmokeProbe {
+                    public static void main(String[] args) throws Exception {
+                        int port = Integer.parseInt(args[0]);
+                        HttpClient client = HttpClient.newBuilder()
+                                .connectTimeout(Duration.ofSeconds(5))
+                                .followRedirects(HttpClient.Redirect.NORMAL)
+                                .build();
+                        boolean failed = false;
+                        for (int i = 1; i < args.length; i++) {
+                            String path = args[i];
+                            HttpRequest req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                                    .timeout(Duration.ofSeconds(10))
+                                    .GET()
+                                    .build();
+                            HttpResponse<String> res = client.send(req, HttpResponse.BodyHandlers.ofString());
+                            System.out.println("SMOKE_HTTP GET " + path + " -> " + res.statusCode());
+                            if (res.statusCode() >= 500) {
+                                System.out.println("SMOKE_ERROR: Server error HTTP " + res.statusCode() + " on GET " + path);
+                                failed = true;
+                            }
+                        }
+                        if (failed) System.exit(3);
+                    }
+                }
+                EOF
+                java -Dserver.port=18080 -Dspring.main.banner-mode=off -jar "$JAR" > /tmp/smoke-app.log 2>&1 &
+                APP_PID=$!
+                trap 'kill $APP_PID 2>/dev/null || true; wait $APP_PID 2>/dev/null || true' EXIT
+                READY=0
+                for i in $(seq 1 45); do
+                  if grep -Eq 'Started [A-Za-z0-9_.$]+ in [0-9]' /tmp/smoke-app.log 2>/dev/null; then
+                    READY=1
+                    break
+                  fi
+                  if ! kill -0 $APP_PID 2>/dev/null; then
+                    echo "SMOKE_ERROR: Spring Boot process exited before readiness."
+                    cat /tmp/smoke-app.log
+                    exit 4
+                  fi
+                  sleep 1
+                done
+                if [ "$READY" -ne 1 ]; then
+                  echo "SMOKE_ERROR: Spring Boot did not become ready within 45 seconds."
+                  cat /tmp/smoke-app.log
+                  exit 5
+                fi
+                echo "SMOKE_READY: Spring Boot booted cleanly."
+                java /tmp/SmokeProbe.java 18080""" + pathArgs + """
+
+                """;
+    }
+
+    /**
      * 缺依赖时仅由平台执行 Maven 预取：候选只读、无个人配置或凭据，所有仓库请求镜像到固定来源。
      */
     public SandboxExecutionResult prefetchCheckpointDependencies(Path source) {

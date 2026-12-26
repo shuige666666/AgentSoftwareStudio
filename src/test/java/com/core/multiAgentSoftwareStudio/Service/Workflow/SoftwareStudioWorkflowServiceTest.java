@@ -6,10 +6,10 @@ import com.core.multiAgentSoftwareStudio.Model.Workflow.VerificationStepResult;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.WorkflowExecutionFailure;
 import com.core.multiAgentSoftwareStudio.Service.AgentRuntime.WorkspaceAgentRunResult;
 import com.core.multiAgentSoftwareStudio.Service.AgentRuntime.WorkspaceAgentStopReason;
-import com.core.multiAgentSoftwareStudio.Service.AgentRuntime.WorkspaceCheckpointService;
 import com.core.multiAgentSoftwareStudio.Service.Generation.BatchGenerationService;
 import com.core.multiAgentSoftwareStudio.Service.Generation.ProjectScaffoldService;
 import com.core.multiAgentSoftwareStudio.Service.Metric.LlmUsageMetricsService;
+import com.core.multiAgentSoftwareStudio.Service.Verification.ProjectVerificationService;
 import com.core.multiAgentSoftwareStudio.Service.Workflow.Node.PersistenceNodeService;
 import com.core.multiAgentSoftwareStudio.Service.Workflow.Node.PlanningNodeService;
 import org.junit.jupiter.api.Test;
@@ -131,12 +131,14 @@ class SoftwareStudioWorkflowServiceTest {
             return data;
         });
         when(persistence.persistPlanningArtifacts(any(), any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
-        WorkspaceCheckpointService checkpoint = mock(WorkspaceCheckpointService.class);
+        ProjectVerificationService checkpoint = mock(ProjectVerificationService.class);
         when(checkpoint.verifyCandidate(any(), any())).thenReturn(
-                new WorkspaceCheckpointService.CheckpointResult("final", "FAILED", "saved-hash", "snapshot", "report.json",
+                new ProjectVerificationService.VerificationReport("FAILED", "saved-hash", "snapshot", "report.json",
                         VerificationStepResult.notRun(VerificationStage.BUILD),
                         VerificationStepResult.notRun(VerificationStage.TEST),
-                        false, List.of(), "Observed cause: NoSuchBeanDefinitionException: demo.Store", false, false));
+                        false, false, "NOT_RUN", false, List.of(), null,
+                        "Final verification sourceHash=saved-hash\nObserved cause: NoSuchBeanDefinitionException: demo.Store",
+                        false));
 
         SoftwareStudioWorkflowService service = new SoftwareStudioWorkflowService(
                 planning, scaffold, runState, resume, generation, persistence, checkpoint,
@@ -157,5 +159,5 @@ class SoftwareStudioWorkflowServiceTest {
                            RunStateService runState,
                            DevelopmentResumeService resume,
                            BatchGenerationService generation,
-                           WorkspaceCheckpointService checkpoint) { }
+                           ProjectVerificationService checkpoint) { }
 }

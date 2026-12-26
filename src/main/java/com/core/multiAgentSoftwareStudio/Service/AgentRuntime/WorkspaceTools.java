@@ -2,6 +2,7 @@ package com.core.multiAgentSoftwareStudio.Service.AgentRuntime;
 
 import com.core.multiAgentSoftwareStudio.Model.Tool.ToolCall;
 import com.core.multiAgentSoftwareStudio.Model.Tool.ToolDefinition;
+import com.core.multiAgentSoftwareStudio.Service.Verification.ProjectVerificationService;
 import com.core.multiAgentSoftwareStudio.Tool.DockerSandboxService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -49,12 +50,12 @@ public class WorkspaceTools {
             "scaffold-spec.json", "scaffold-build.json", "delivery-report.md");
 
     private final DockerSandboxService sandbox;
-    private final WorkspaceCheckpointService verificationService;
+    private final ProjectVerificationService verificationService;
     private final ObjectMapper mapper;
     private final List<ToolDefinition> definitions;
 
     public WorkspaceTools(DockerSandboxService sandbox,
-                          WorkspaceCheckpointService verificationService,
+                          ProjectVerificationService verificationService,
                           ObjectMapper mapper) {
         this.sandbox = sandbox;
         this.verificationService = verificationService;
@@ -381,9 +382,9 @@ public class WorkspaceTools {
         return runFinalVerification(session, summary);
     }
 
-    /** 供 finish 工具与纯文本结束共用：在独立快照上执行权威验证并回传清晰诊断。 */
+    /** 供 finish 工具与纯文本结束共用：在独立快照上执行三门禁权威验证并回传清晰诊断。 */
     public String runFinalVerification(DevelopmentSession session, String summary) {
-        WorkspaceCheckpointService.CheckpointResult result =
+        ProjectVerificationService.VerificationReport result =
                 verificationService.verifyFinal(session, summary);
         ObjectNode out = mapper.createObjectNode();
         out.put("status", result.status());
@@ -391,35 +392,19 @@ public class WorkspaceTools {
         out.put("sourceHash", result.sourceHash());
         out.put("buildStatus", result.build().status().name());
         out.put("testStatus", result.test().status().name());
+        out.put("businessTestsPresent", result.businessTestsPresent());
+        out.put("runtimeSmokePassed", result.smokePassed());
+        out.put("runtimeSmoke", result.smokeSummary());
         if (result.allowCompletion()) {
             session.complete(summary);
-            out.put("message", "Final verification passed. Delivery is complete.");
+            out.put("message", "Final verification passed (build + business tests + Spring Boot startup smoke). Delivery is complete.");
         } else {
-            String diagnostics = buildFailureDiagnostics(result);
+            String diagnostics = result.failureDiagnostics();
             session.recordCheckpoint(result.sourceHash(), false, diagnostics);
             out.put("diagnostics", boundText(diagnostics, MAX_BASH_OUTPUT_CHARS));
             out.put("message", "Final verification failed. Fix all reported issues and call finish again.");
         }
         return out.toString();
-    }
-
-    private String buildFailureDiagnostics(WorkspaceCheckpointService.CheckpointResult result) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("Verification status=").append(result.status())
-                .append(" (build=").append(result.build().status())
-                .append(", test=").append(result.test().status())
-                .append(", contractPassed=").append(result.contractPassed()).append(")\n");
-        if (!result.contractBlockers().isEmpty()) {
-            sb.append("Blockers:\n");
-            result.contractBlockers().forEach(b -> sb.append("- ").append(b).append('\n'));
-        }
-        if (result.deliveryFailure() != null && !result.deliveryFailure().isBlank()) {
-            sb.append(result.deliveryFailure()).append('\n');
-        }
-        if (result.failureOutput() != null && !result.failureOutput().isBlank()) {
-            sb.append(result.failureOutput()).append('\n');
-        }
-        return sb.toString().trim();
     }
 
     public static Map<String, String> snapshotWorkspace(Path root) {

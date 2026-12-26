@@ -1,10 +1,9 @@
 package com.core.multiAgentSoftwareStudio.Service.Generation;
 
-import com.core.multiAgentSoftwareStudio.Model.Generation.ProjectProfile;
+import com.core.multiAgentSoftwareStudio.Model.Generation.PlanningDesign;
 import com.core.multiAgentSoftwareStudio.Model.Generation.ProjectScaffoldSpec;
 import com.core.multiAgentSoftwareStudio.Model.Generation.SourceCode;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.SandboxExecutionResult;
-import com.core.multiAgentSoftwareStudio.Service.Contract.ProjectProfileService;
 import com.core.multiAgentSoftwareStudio.Service.Workflow.SoftwareStudioWorkflowData;
 import com.core.multiAgentSoftwareStudio.Service.Workspace.WorkspaceService;
 import com.core.multiAgentSoftwareStudio.Tool.DockerSandboxService;
@@ -21,34 +20,31 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
- * 使用版本化本地模板在新工作区生成最小骨架，并在业务编辑前真实编译。
+ * 按 V2 规划坐标与依赖清单生成可立即编译的 Spring Boot 骨架，并在编码前验证离线编译通过。
  */
 @Service
 public class ProjectScaffoldService {
     private static final String POM_TEMPLATE = "project-templates/java17-spring-boot/pom.xml";
-    private final ProjectProfileService profileService;
     private final WorkspaceService workspaceService;
     private final DockerSandboxService sandbox;
 
-    public ProjectScaffoldService(ProjectProfileService profileService, WorkspaceService workspaceService,
-                                  DockerSandboxService sandbox) {
-        this.profileService = profileService;
+    public ProjectScaffoldService(WorkspaceService workspaceService, DockerSandboxService sandbox) {
         this.workspaceService = workspaceService;
         this.sandbox = sandbox;
     }
 
-    /**
-     * 仅在初始工作区渲染模板；已有业务源码的目录不允许被骨架覆盖。
-     */
     public SoftwareStudioWorkflowData bootstrap(SoftwareStudioWorkflowData data, Consumer<String> logger) {
-        ProjectProfile profile = profileService.resolve(data.structure);
-        data.projectProfile = profile;
-        if (!"SPRING_BOOT".equals(profile.projectType())) {
-            logger.accept("   No stage-one scaffold for project type " + profile.projectType() + ".");
+        PlanningDesign design = data.planningDesign;
+        if (design == null) {
+            throw new IllegalStateException("Scaffold requires planningDesign");
+        }
+        String projectType = design.projectType();
+        if (!"SPRING_BOOT".equalsIgnoreCase(projectType)) {
+            logger.accept("   No Spring Boot scaffold for project type " + projectType + ".");
             return data;
         }
-        String rootPackage = data.structure.rootPackage();
-        String mainClass = data.structure.mainClassName();
+        String rootPackage = design.rootPackage();
+        String mainClass = design.mainClassName();
         if (rootPackage == null || !rootPackage.matches("[A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*")) {
             throw new IllegalStateException("Scaffold needs a valid rootPackage: " + rootPackage);
         }
@@ -58,12 +54,12 @@ public class ProjectScaffoldService {
         }
         Path root = Path.of(data.projectPath).toAbsolutePath().normalize();
         if (Files.exists(root.resolve("pom.xml"))) {
-            // 重入工作流不能用模板覆盖已有项目，避免丢失人工或 Agent 修改。
             throw new IllegalStateException("Scaffold target already contains pom.xml: " + root);
         }
         String className = mainClass.substring(mainClass.lastIndexOf('.') + 1);
         String packagePath = rootPackage.replace('.', '/');
         String artifactId = artifactId(data.prd == null ? null : data.prd.projectName());
+
         List<String> dependencies = new ArrayList<>(List.of(
                 "spring-boot-starter-web", "spring-boot-starter-validation"));
         String extraDependenciesXml = "";
@@ -101,12 +97,13 @@ public class ProjectScaffoldService {
                     """;
         }
         dependencies.add("spring-boot-starter-test");
-        ProjectScaffoldSpec spec = new ProjectScaffoldSpec(data.prd.projectName(), rootPackage, mainClass,
-                profile, List.copyOf(dependencies));
-        data.scaffoldSpec = spec;
+        data.scaffoldSpec = new ProjectScaffoldSpec(
+                data.prd == null ? artifactId : data.prd.projectName(),
+                rootPackage, mainClass, projectType, List.copyOf(dependencies));
 
         List<SourceCode> files = new ArrayList<>();
-        String pom = loadPom().replace("<groupId>com.example</groupId>", "<groupId>" + rootPackage + "</groupId>")
+        String pom = loadPom()
+                .replace("<groupId>com.example</groupId>", "<groupId>" + rootPackage + "</groupId>")
                 .replace("<artifactId>generated-application</artifactId>", "<artifactId>" + artifactId + "</artifactId>");
         if (!extraDependenciesXml.isEmpty() && pom.contains("    </dependencies>")) {
             String normalizedXml = extraDependenciesXml.replace("\r\n", "\n").stripTrailing() + "\n";
@@ -134,8 +131,7 @@ public class ProjectScaffoldService {
         workspaceService.writeSourceFilesToDisk(root, files, logger);
         data.codes = workspaceService.loadProjectFromDisk(root, logger);
 
-        // 初始编译只证明平台模板可构建，不把它计作业务功能完成。
-        SandboxExecutionResult build = sandbox.runCompileInSandboxWithResult(root, profile.projectType());
+        SandboxExecutionResult build = sandbox.runCompileInSandboxWithResult(root, projectType);
         data.scaffoldBuild = build;
         logger.accept("   Scaffold compile: exit=" + build.exitCode() + ", duration="
                 + build.durationMillis() + "ms, infrastructureError=" + build.infrastructureError());
@@ -155,9 +151,7 @@ public class ProjectScaffoldService {
         }
     }
 
-    /** 根据规划依赖清单与文本信号预装 JPA 与 H2，避免开发模型开局手改 pom.xml。 */
     private boolean needsJpaAndH2(SoftwareStudioWorkflowData data) {
-        if (data == null) return false;
         if (hasPlannedDependency(data, "jpa", "h2", "data-jpa", "hibernate")) return true;
         if (data.prd != null && data.prd.techStack().stream()
                 .anyMatch(item -> item != null && containsAny(item.toLowerCase(Locale.ROOT),
@@ -169,22 +163,17 @@ public class ProjectScaffoldService {
                         "jpa", "hibernate", "@entity", "h2");
     }
 
-    /** 根据规划依赖清单、Thymeleaf 页面契约或技术栈信号预装 Thymeleaf。 */
     private boolean needsThymeleaf(SoftwareStudioWorkflowData data) {
-        if (data == null) return false;
         if (hasPlannedDependency(data, "thymeleaf")) return true;
         if (data.planningDesign != null && data.planningDesign.pages().stream()
                 .anyMatch(page -> page != null && page.isThymeleaf())) {
             return true;
         }
-        if (data.contract != null && !data.contract.views().isEmpty()) return true;
         return data.prd != null && data.prd.techStack().stream()
                 .anyMatch(item -> item != null && item.toLowerCase(Locale.ROOT).contains("thymeleaf"));
     }
 
-    /** 根据规划依赖清单或需求信号预装 WebSocket。 */
     private boolean needsWebSocket(SoftwareStudioWorkflowData data) {
-        if (data == null) return false;
         if (hasPlannedDependency(data, "websocket", "stomp")) return true;
         if (data.userRequest != null && containsAny(data.userRequest.toLowerCase(Locale.ROOT), "websocket", "stomp")) {
             return true;

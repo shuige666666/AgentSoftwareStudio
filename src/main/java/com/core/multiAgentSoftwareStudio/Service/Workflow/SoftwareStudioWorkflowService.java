@@ -5,11 +5,10 @@ import com.core.multiAgentSoftwareStudio.Model.Generation.SourceCode;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.WorkflowExecutionFailure;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.WorkflowExecutionResult;
 import com.core.multiAgentSoftwareStudio.Service.AgentRuntime.WorkspaceAgentRunResult;
-import com.core.multiAgentSoftwareStudio.Service.AgentRuntime.WorkspaceCheckpointFeedback;
-import com.core.multiAgentSoftwareStudio.Service.AgentRuntime.WorkspaceCheckpointService;
 import com.core.multiAgentSoftwareStudio.Service.Generation.BatchGenerationService;
 import com.core.multiAgentSoftwareStudio.Service.Generation.ProjectScaffoldService;
 import com.core.multiAgentSoftwareStudio.Service.Metric.LlmUsageMetricsService;
+import com.core.multiAgentSoftwareStudio.Service.Verification.ProjectVerificationService;
 import com.core.multiAgentSoftwareStudio.Service.Workflow.Node.PersistenceNodeService;
 import com.core.multiAgentSoftwareStudio.Service.Workflow.Node.PlanningNodeService;
 import org.springframework.stereotype.Service;
@@ -21,7 +20,7 @@ import static com.core.multiAgentSoftwareStudio.Service.Workspace.PlanningArtifa
 import static com.core.multiAgentSoftwareStudio.Service.Workspace.PlanningArtifactPersistenceService.PlanningStage.REQUIREMENT;
 
 /**
- * V2 直线单会话工作流：需求摘要 -> 精简设计 -> 依赖感知脚手架 -> 连续单会话开发 -> 权威独立验证。
+ * V2 直线单会话工作流：需求摘要 -> 精简设计 -> 依赖感知脚手架 -> 连续单会话开发 -> 三门禁权威验证。
  */
 @Service
 public class SoftwareStudioWorkflowService {
@@ -32,7 +31,7 @@ public class SoftwareStudioWorkflowService {
     private final DevelopmentResumeService resumeService;
     private final BatchGenerationService batchGenerationService;
     private final PersistenceNodeService persistenceNodeService;
-    private final WorkspaceCheckpointService checkpointService;
+    private final ProjectVerificationService verificationService;
     private final LlmUsageMetricsService llmUsageMetricsService;
     private final RunJournalService runJournalService;
 
@@ -43,7 +42,7 @@ public class SoftwareStudioWorkflowService {
             DevelopmentResumeService resumeService,
             BatchGenerationService batchGenerationService,
             PersistenceNodeService persistenceNodeService,
-            WorkspaceCheckpointService checkpointService,
+            ProjectVerificationService verificationService,
             LlmUsageMetricsService llmUsageMetricsService,
             RunJournalService runJournalService) {
         this.planningNodeService = planningNodeService;
@@ -52,7 +51,7 @@ public class SoftwareStudioWorkflowService {
         this.resumeService = resumeService;
         this.batchGenerationService = batchGenerationService;
         this.persistenceNodeService = persistenceNodeService;
-        this.checkpointService = checkpointService;
+        this.verificationService = verificationService;
         this.llmUsageMetricsService = llmUsageMetricsService;
         this.runJournalService = runJournalService;
     }
@@ -132,8 +131,6 @@ public class SoftwareStudioWorkflowService {
         data.behaviorCheckId = behaviorCheckId;
         data.prd = saved.prd;
         data.planningDesign = saved.planningDesign;
-        data.structure = saved.structure;
-        data.contract = saved.contract;
         llmUsageMetricsService.beginTask();
         try {
             logger.accept("Replaying saved planning from " + sourceProjectId + " in a new workspace.");
@@ -160,10 +157,10 @@ public class SoftwareStudioWorkflowService {
                     + "; " + development.message();
             logger.accept("   Development stopped: " + development.stopReason()
                     + "; independently verifying preserved candidate.");
-            var finalVerification = checkpointService.verifyCandidate(data, logger);
+            var finalVerification = verificationService.verifyCandidate(data, logger);
             if (!finalVerification.allowCompletion()) {
                 data.lastVerificationFailure = "Development stopped: " + development.stopReason() + "\n"
-                        + WorkspaceCheckpointFeedback.failureSummary(finalVerification);
+                        + finalVerification.failureDiagnostics();
             }
         } else {
             data.lastVerificationFailure = "";

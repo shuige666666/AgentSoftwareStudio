@@ -7,6 +7,7 @@ import com.core.multiAgentSoftwareStudio.Model.Workflow.TestSummary;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.VerificationStage;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.VerificationStatus;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.VerificationStepResult;
+import com.core.multiAgentSoftwareStudio.Service.Verification.ProjectVerificationService;
 import com.core.multiAgentSoftwareStudio.Service.Workflow.SoftwareStudioWorkflowData;
 import com.core.multiAgentSoftwareStudio.Tool.DockerSandboxService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -37,7 +38,7 @@ class WorkspaceToolsTest {
     @Test
     void exposesExactlySevenCleanUniversalTools() {
         WorkspaceTools tools = new WorkspaceTools(mock(DockerSandboxService.class),
-                mock(WorkspaceCheckpointService.class), mapper);
+                mock(ProjectVerificationService.class), mapper);
         List<String> names = tools.definitions().stream().map(d -> d.name()).toList();
         assertEquals(List.of("list_files", "search_code", "read_file", "write_file", "edit_file", "bash", "finish"), names);
     }
@@ -50,7 +51,7 @@ class WorkspaceToolsTest {
         Files.writeString(projectRoot.resolve("target/ignored.txt"), "build artifact", StandardCharsets.UTF_8);
 
         WorkspaceTools tools = new WorkspaceTools(mock(DockerSandboxService.class),
-                mock(WorkspaceCheckpointService.class), mapper);
+                mock(ProjectVerificationService.class), mapper);
         DevelopmentSession session = newSession();
 
         // write_file 自动创建父目录
@@ -95,7 +96,7 @@ class WorkspaceToolsTest {
                 StandardCharsets.UTF_8);
 
         WorkspaceTools tools = new WorkspaceTools(mock(DockerSandboxService.class),
-                mock(WorkspaceCheckpointService.class), mapper);
+                mock(ProjectVerificationService.class), mapper);
         DevelopmentSession session = newSession();
 
         // 无需 expectedHash，用 LF 文本即可精准编辑 CRLF 文件并保持原 CRLF 换行
@@ -129,14 +130,14 @@ class WorkspaceToolsTest {
                         new SandboxExecutionResult("mvn -o test", 0, "BUILD SUCCESS", 120, false, null),
                         "E:\\WindowsHost\\secret-path\\shell.log"));
 
-        WorkspaceCheckpointService verifier = mock(WorkspaceCheckpointService.class);
+        ProjectVerificationService verifier = mock(ProjectVerificationService.class);
         var okBuild = new VerificationStepResult(VerificationStage.BUILD, VerificationStatus.PASSED,
                 FailureKind.NONE, "mvn", 0, 10, TestSummary.empty(), "ok");
         var okTest = new VerificationStepResult(VerificationStage.TEST, VerificationStatus.PASSED,
                 FailureKind.NONE, "mvn test", 0, 10, new TestSummary(2, 0, 0, 0, true), "ok");
         when(verifier.verifyFinal(any(), any())).thenReturn(
-                new WorkspaceCheckpointService.CheckpointResult("final", "PASSED", "abc", "snap", "rep",
-                        okBuild, okTest, true, List.of(), "", true, false));
+                new ProjectVerificationService.VerificationReport("PASSED", "abc", "snap", "rep",
+                        okBuild, okTest, true, true, "PASSED (/)", true, List.of(), null, "", true));
 
         WorkspaceTools tools = new WorkspaceTools(sandbox, verifier, mapper);
         DevelopmentSession session = newSession();

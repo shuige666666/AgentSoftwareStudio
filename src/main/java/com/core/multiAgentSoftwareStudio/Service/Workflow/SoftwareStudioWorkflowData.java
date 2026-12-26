@@ -1,12 +1,9 @@
 package com.core.multiAgentSoftwareStudio.Service.Workflow;
 
-import com.core.multiAgentSoftwareStudio.Model.Generation.Contract.ProjectContract;
 import com.core.multiAgentSoftwareStudio.Model.Generation.PlanningDesign;
 import com.core.multiAgentSoftwareStudio.Model.Generation.PrdDocument;
-import com.core.multiAgentSoftwareStudio.Model.Generation.ProjectProfile;
 import com.core.multiAgentSoftwareStudio.Model.Generation.ProjectQualityPolicyResult;
 import com.core.multiAgentSoftwareStudio.Model.Generation.ProjectScaffoldSpec;
-import com.core.multiAgentSoftwareStudio.Model.Generation.ProjectStructure;
 import com.core.multiAgentSoftwareStudio.Model.Generation.SourceCode;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.FailureKind;
 import com.core.multiAgentSoftwareStudio.Model.Workflow.SandboxExecutionResult;
@@ -18,10 +15,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * V2 精简工作流共享状态：仅保留活跃主链所需的规划、脚手架、磁盘产物与权威验证结果。
+ * V2 精简工作流共享状态：仅保留活跃主链所需的规划、脚手架、磁盘产物与权威三门禁验证结果。
  */
 public class SoftwareStudioWorkflowData implements Serializable {
-    private static final long serialVersionUID = 2L;
+    private static final long serialVersionUID = 3L;
 
     public String userRequest = "";
     public String projectPath;
@@ -29,9 +26,6 @@ public class SoftwareStudioWorkflowData implements Serializable {
 
     public PrdDocument prd;
     public PlanningDesign planningDesign;
-    public ProjectStructure structure;
-    public ProjectContract contract;
-    public ProjectProfile projectProfile;
     public ProjectScaffoldSpec scaffoldSpec;
     public SandboxExecutionResult scaffoldBuild;
 
