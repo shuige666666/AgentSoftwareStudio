@@ -12,7 +12,7 @@ class WorkspaceAgentLimitsConfigTest {
         WorkspaceAgentLimitsConfig config = new WorkspaceAgentLimitsConfig();
 
         assertEquals(60, config.getDevelopment().getMaxModelTurns());
-        assertEquals(120, config.getDevelopment().getMaxToolCalls());
+        assertEquals(180, config.getDevelopment().getMaxToolCalls());
         assertEquals(3, config.getStagnation().getMaxIdenticalToolCalls());
         assertEquals(6, config.getStagnation().getMaxConsecutiveReadOnlyTurns());
         assertEquals(64_000, config.getContext().getMaxContextTokens());

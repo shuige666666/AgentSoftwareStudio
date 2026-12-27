@@ -37,20 +37,20 @@ class ToolCallingConfigurationTest {
             var coder = context.getBean(AiConfig.CODER_MODEL_BEAN_NAME, ObservedOpenAiCompatibleChatModel.class);
             var planner = context.getBean(AiConfig.LOGIC_MODEL_BEAN_NAME, ObservedOpenAiCompatibleChatModel.class);
 
-            assertEquals("qwen3.7-flash", coder.modelName());
+            assertEquals("qwen3.8-flash", coder.modelName());
             assertEquals(16384, coder.maxTokens());
             assertEquals(0.1, coder.temperature(), 0.0001);
             assertEquals(Duration.ofSeconds(240), coder.timeout());
-            assertFalse(coder.parallelToolCallsEnabled());
+            assertTrue(coder.parallelToolCallsEnabled());
             assertNull(coder.enableThinking());
 
-            assertEquals("qwen3.8-max-0902", planner.modelName());
+            assertEquals("qwen4-max", planner.modelName());
             assertEquals(8192, planner.maxTokens());
             assertEquals(0.3, planner.temperature(), 0.0001);
 
             var toolReq = coder.buildToolRequest(List.of(ToolChatMessage.user("inspect")), List.of());
             assertFalse(toolReq.has("enable_thinking"));
-            assertFalse(toolReq.path("parallel_tool_calls").asBoolean());
+            assertTrue(toolReq.path("parallel_tool_calls").asBoolean());
         });
     }
 

@@ -10,7 +10,7 @@ import java.time.Duration;
 @ConfigurationProperties(prefix = "studio.ai")
 public class AiProperties {
     private String provider = "alibaba-bailian";
-    private boolean parallelToolCalls = false;
+    private boolean parallelToolCalls = true;
     private ModelSpec planner = ModelSpec.defaultPlanner();
     private ModelSpec coder = ModelSpec.defaultCoder();
 
@@ -74,11 +74,11 @@ public class AiProperties {
         }
 
         public static ModelSpec defaultPlanner() {
-            return new ModelSpec("qwen3.8-max-0902", 0.3, 8192, 240, true, null);
+            return new ModelSpec("qwen4-max", 0.3, 8192, 240, true, null);
         }
 
         public static ModelSpec defaultCoder() {
-            return new ModelSpec("qwen3.7-flash", 0.1, 16384, 240, true, null);
+            return new ModelSpec("qwen3.8-flash", 0.1, 16384, 240, true, null);
         }
 
         public String getModel() {
