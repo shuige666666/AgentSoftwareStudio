@@ -85,9 +85,9 @@ class V2PipelineIntegrationTest {
         DockerSandboxService sandbox = mock(DockerSandboxService.class);
         when(sandbox.runCompileInSandboxWithResult(any(), eq("SPRING_BOOT")))
                 .thenReturn(new SandboxExecutionResult("compile", 0, "BUILD SUCCESS", 10, false, null));
-        when(sandbox.runCheckpointMaven(any(), eq("mvn -o -B -ntp -DskipTests package")))
+        when(sandbox.runCheckpointMaven(any(), eq("mvn -o -B -ntp -llr -DskipTests package")))
                 .thenReturn(new SandboxExecutionResult("package", 0, "BUILD SUCCESS", 20, false, null));
-        when(sandbox.runCheckpointMaven(any(), eq("mvn -o -B -ntp test"), eq(false)))
+        when(sandbox.runCheckpointMaven(any(), eq("mvn -o -B -ntp -llr test"), eq(false)))
                 .thenReturn(new SandboxExecutionResult("test", 0,
                         "Tests run: 3, Failures: 0, Errors: 0, Skipped: 0\nBUILD SUCCESS", 20, false, null));
         when(sandbox.runSpringBootSmoke(any(), eq(List.of("/", "/api/notes"))))

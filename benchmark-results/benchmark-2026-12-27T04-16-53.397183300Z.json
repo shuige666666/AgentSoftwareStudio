@@ -1,0 +1,178 @@
+{
+  "startedAt" : "2026-12-27T04:16:53.397183300Z",
+  "finishedAt" : "2026-12-27T04:31:52.163470300Z",
+  "models" : {
+    "coderModel" : {
+      "requestedName" : "qwen3.8-flash",
+      "reportedName" : null,
+      "provider" : "dashscope.aliyuncs.com",
+      "baseUrl" : "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "temperature" : 0.1,
+      "maxOutputTokens" : 16384,
+      "timeoutSeconds" : 240,
+      "jsonOutputEnabled" : true,
+      "revision" : "unknown",
+      "manualReleaseLabel" : null
+    },
+    "logicModel" : {
+      "requestedName" : "qwen4-max",
+      "reportedName" : null,
+      "provider" : "dashscope.aliyuncs.com",
+      "baseUrl" : "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "temperature" : 0.3,
+      "maxOutputTokens" : 8192,
+      "timeoutSeconds" : 240,
+      "jsonOutputEnabled" : true,
+      "revision" : "unknown",
+      "manualReleaseLabel" : null
+    }
+  },
+  "agentModelAssignments" : [ {
+    "agent" : "DevelopmentAgentRuntime",
+    "modelRef" : "coderModel"
+  }, {
+    "agent" : "PlanningAgent",
+    "modelRef" : "logicModel"
+  } ],
+  "benchmarkConfig" : {
+    "caseIds" : [ "snake-websocket-basic" ],
+    "repetitions" : 1,
+    "repairBudget" : null,
+    "gitCommit" : "7e1b3dccc38dd2266a04841880ec2df406333400",
+    "gitDirty" : true,
+    "workingTreeFingerprint" : "c9c702e8ab693e21b0604eeb75df565c90d1dd94fd93ccd5efd15086eaae2042",
+    "requirementSha256" : {
+      "snake-websocket-basic" : "eba87fb261de09c02746de4442a26ddd069f690c73bad975680ab4c7413dfaa1"
+    },
+    "development" : {
+      "maxModelTurns" : 60,
+      "maxToolCalls" : 180,
+      "verificationProtocol" : "snapshot-build-all-tests-contract-final-v1"
+    },
+    "planningSourceProjectId" : null,
+    "replayMode" : "SAVED_PLAN"
+  },
+  "cases" : [ {
+    "caseId" : "snake-websocket-basic",
+    "repetitionIndex" : 1,
+    "repetitionCount" : 1,
+    "platformSuccess" : false,
+    "independentQualityPassed" : false,
+    "manualVerdict" : "NOT_REVIEWED",
+    "projectPath" : "ai_generated_projects\\websocket-snake-minimal_20261227_121720",
+    "elapsedMillis" : 898529,
+    "quality" : {
+      "passed" : false,
+      "findings" : [ {
+        "gate" : "HAS_SPRING_CONTEXT_TEST",
+        "passed" : true,
+        "evidence" : "Generated Spring context test exists."
+      }, {
+        "gate" : "HAS_TEST_SOURCE",
+        "passed" : true,
+        "evidence" : "Generated test source exists."
+      }, {
+        "gate" : "TESTS_EXECUTED_AND_GREEN",
+        "passed" : false,
+        "evidence" : "Tests must execute and report Failures: 0 plus Errors: 0; output="
+      }, {
+        "gate" : "CONTRACT_GATES_PASSED",
+        "passed" : false,
+        "evidence" : "Final semantic contract gates contain 1 blocker(s): [README_DELIVERY]"
+      }, {
+        "gate" : "NO_PLACEHOLDER_SOURCE",
+        "passed" : true,
+        "evidence" : "No known placeholder source was found."
+      } ]
+    },
+    "usage" : {
+      "calls" : 62,
+      "successfulCalls" : 62,
+      "failedCalls" : 0,
+      "durationMillis" : 796621,
+      "inputCacheHitTokens" : 1114880,
+      "inputCacheMissTokens" : 135586,
+      "outputTokens" : 87479,
+      "totalTokens" : 1337945,
+      "cacheMetricsAvailable" : true,
+      "finishReasonCounts" : {
+        "stop" : 2,
+        "length" : 0,
+        "contentFilter" : 0,
+        "toolCalls" : 60,
+        "other" : 0
+      },
+      "failureCounts" : {
+        "timeout" : 0,
+        "httpError" : 0,
+        "interrupted" : 0,
+        "responseParseError" : 0,
+        "providerError" : 0,
+        "unknown" : 0
+      },
+      "outputValidationCounts" : {
+        "emptyContent" : 0,
+        "jsonParseError" : 0,
+        "schemaValidationError" : 0
+      },
+      "modelUsage" : {
+        "qwen4-max" : {
+          "calls" : 2,
+          "failedCalls" : 0,
+          "inputCacheHitTokens" : 0,
+          "inputCacheMissTokens" : 2209,
+          "outputTokens" : 4130,
+          "totalTokens" : 6339
+        },
+        "qwen3.8-flash" : {
+          "calls" : 60,
+          "failedCalls" : 0,
+          "inputCacheHitTokens" : 1114880,
+          "inputCacheMissTokens" : 133377,
+          "outputTokens" : 83349,
+          "totalTokens" : 1331606
+        }
+      }
+    },
+    "attemptsUsed" : 1,
+    "finalFailureKind" : "UNKNOWN",
+    "validationWarningCount" : 1,
+    "verificationSummary" : {
+      "buildExitCode" : 1,
+      "testExitCode" : null,
+      "buildPassed" : false,
+      "testPassed" : false,
+      "testsRun" : 0,
+      "failures" : 0,
+      "errors" : 0,
+      "buildDurationMillis" : 3278,
+      "testDurationMillis" : 0,
+      "primaryFailureKind" : "UNKNOWN"
+    },
+    "runSummary" : {
+      "preflightChecks" : 1,
+      "verificationSteps" : 1,
+      "modelTurnsUsed" : 60,
+      "toolCallsUsed" : 73,
+      "failureCounts" : {
+        "UNKNOWN" : 1,
+        "CONTRACT" : 1
+      },
+      "failedGateCounts" : {
+        "README_DELIVERY" : 1
+      }
+    },
+    "workflowError" : null,
+    "behavior" : {
+      "status" : "NOT_APPLICABLE",
+      "findings" : [ ],
+      "reason" : "未注册独立行为检查；不代表业务通过"
+    }
+  } ],
+  "platformSuccessCount" : 0,
+  "independentQualityPassCount" : 0,
+  "falseSuccessCount" : 0,
+  "falseSuccessRate" : null,
+  "reportPath" : "E:\\Study\\AI Project Study\\前期的小项目学习\\SoftwareStudio-5\\benchmark-results\\benchmark-2026-12-27T04-16-53.397183300Z.json",
+  "fullWorkflowSuccessRate" : 0.0
+}

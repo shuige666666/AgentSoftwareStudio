@@ -104,6 +104,28 @@ class ProjectScaffoldServiceTest {
         assertTrue(isWellFormedXml(pom));
     }
 
+    @Test
+    void addsSecurityAndSecurityTestDependenciesWhenPlanned() throws Exception {
+        DockerSandboxService sandbox = mock(DockerSandboxService.class);
+        when(sandbox.runCompileInSandboxWithResult(any(), eq("SPRING_BOOT")))
+                .thenReturn(new SandboxExecutionResult("mvn -DskipTests test-compile", 0, "BUILD SUCCESS", 100, false, null));
+        ProjectScaffoldService service = new ProjectScaffoldService(
+                new WorkspaceService(new SourceCodePathService()), sandbox);
+        SoftwareStudioWorkflowData data = new SoftwareStudioWorkflowData("协作看板");
+        data.projectPath = project.toString();
+        data.prd = new PrdDocument("协作看板", "权限与任务管理", List.of("B1: 登录鉴权"), List.of("Spring Boot"));
+        data.planningDesign = new PlanningDesign("SPRING_BOOT", "com.example.kanban",
+                "com.example.kanban.KanbanApplication", List.of("web", "jpa", "h2", "security"),
+                "Session auth", List.of(), List.of(), Map.of());
+
+        service.bootstrap(data, message -> { });
+
+        String pom = Files.readString(project.resolve("pom.xml"));
+        assertTrue(pom.contains("<artifactId>spring-boot-starter-security</artifactId>"));
+        assertTrue(pom.contains("<artifactId>spring-security-test</artifactId>"));
+        assertTrue(isWellFormedXml(pom));
+    }
+
     private boolean isWellFormedXml(String xml) {
         try {
             javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()

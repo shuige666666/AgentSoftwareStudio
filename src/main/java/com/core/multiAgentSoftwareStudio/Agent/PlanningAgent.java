@@ -36,6 +36,8 @@ public class PlanningAgent extends AbstractJsonAgent {
               "openQuestions": []
             }
             Give each required behavior a stable unique B1, B2, ... prefix. Keep it concise and factual.
+            Keep techStack strictly to Java 17, Spring Boot 3.2.4 starters (web, validation, jpa, h2, thymeleaf, websocket, security, test / JUnit 5 / AssertJ / MockMvc / Jackson), and vanilla HTML/CSS/JS.
+            Do NOT invent extra third-party Maven libraries (such as json-schema-validator, awaitility, lombok, guava) unless explicitly requested by the user.
             """;
 
     private static final String DESIGN_PROMPT = """
@@ -71,7 +73,8 @@ public class PlanningAgent extends AbstractJsonAgent {
             }
             Rules:
             - mainClassName MUST live directly inside rootPackage (e.g. rootPackage + ".Application").
-            - dependencies should include only needed starters from: web, validation, jpa, h2, thymeleaf, websocket.
+            - dependencies should include only needed starters from: web, validation, jpa, h2, thymeleaf, websocket, security.
+            - Do NOT require extra third-party Maven libraries in domainDesign unless explicitly requested by the user; rely on standard JDK 17, Spring Boot starters, Jackson, and JUnit 5/MockMvc/RestTemplate.
             - Preserve EVERY HTTP method and path explicitly mentioned in the original user request.
             - pages[].type must be STATIC_HTML (for src/main/resources/static/) or THYMELEAF (for templates/).
             - behaviorCoverage must map every B1, B2, ... story to at least one endpoint or page interaction.

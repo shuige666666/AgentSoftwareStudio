@@ -70,11 +70,13 @@ studio:
       temperature: 0.1
       max-tokens: 16384
       timeout-seconds: 240
+      # 显式关闭闪速混合思考模型的默认隐式长思考，避免单轮烧掉上万推理 Token 与分钟级等待。
+      enable-thinking: false
   agent-runtime:
     # V2 单模式连续开发会话的轮次和工具上限；finish 权威验证失败由同一会话继续修复。
     development:
-      max-model-turns: 60
-      max-tool-calls: 180
+      max-model-turns: 80
+      max-tool-calls: 220
     stagnation:
       # 拦截重复同参数调用或长时间纯只读打转。
       max-identical-tool-calls: 3

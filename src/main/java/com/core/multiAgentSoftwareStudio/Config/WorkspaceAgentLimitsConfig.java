@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "studio.agent-runtime")
 public class WorkspaceAgentLimitsConfig {
 
-    private SessionLimit development = new SessionLimit(60, 180);
+    private SessionLimit development = new SessionLimit(80, 220);
     private StagnationPolicy stagnation = new StagnationPolicy();
     private ContextPolicy context = new ContextPolicy();
 

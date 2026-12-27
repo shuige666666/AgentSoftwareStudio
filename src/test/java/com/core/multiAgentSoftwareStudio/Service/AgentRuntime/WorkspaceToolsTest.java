@@ -151,6 +151,33 @@ class WorkspaceToolsTest {
         assertTrue(session.completed());
     }
 
+    @Test
+    void bashCapsTimeoutAt180sAndAddsActionableHintsForGrepFilteredAndTimedOutMaven() throws Exception {
+        DockerSandboxService sandbox = mock(DockerSandboxService.class);
+        DockerSandboxService.WorkspaceShell shell = mock(DockerSandboxService.WorkspaceShell.class);
+        when(sandbox.startWorkspaceShell(any())).thenReturn(shell);
+        when(sandbox.runWorkspaceCommand(eq(shell), eq("mvn -o test 2>&1 | grep ERROR"), eq("/workspace"), eq(120_000L)))
+                .thenReturn(new DockerSandboxService.WorkspaceCommandResult(
+                        new SandboxExecutionResult("mvn", 1, "[ERROR] COMPILATION ERROR :", 500, false, null),
+                        "ignored.log"));
+        when(sandbox.runWorkspaceCommand(eq(shell), eq("mvn -o test"), eq("/workspace"), eq(180_000L)))
+                .thenReturn(new DockerSandboxService.WorkspaceCommandResult(
+                        new SandboxExecutionResult("mvn", null, "", 180_000, true, null),
+                        "ignored.log"));
+
+        WorkspaceTools tools = new WorkspaceTools(sandbox, mock(ProjectVerificationService.class), mapper);
+        DevelopmentSession session = newSession();
+
+        JsonNode grepFail = mapper.readTree(tools.execute(session, new ToolCall("b2", "bash",
+                "{\"command\":\"mvn -o test 2>&1 | grep ERROR\"}")));
+        assertTrue(grepFail.path("hint").asText().contains("without grep"));
+
+        JsonNode timedOut = mapper.readTree(tools.execute(session, new ToolCall("b3", "bash",
+                "{\"command\":\"mvn -o test\",\"timeoutSeconds\":600}")));
+        assertTrue(timedOut.path("timedOut").asBoolean());
+        assertTrue(timedOut.path("hint").asText().contains("@Timeout"));
+    }
+
     private DevelopmentSession newSession() {
         SoftwareStudioWorkflowData data = new SoftwareStudioWorkflowData("demo");
         data.projectPath = projectRoot.toString();

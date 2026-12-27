@@ -419,7 +419,10 @@ public class DockerSandboxService {
      */
     public SandboxExecutionResult prefetchCheckpointDependencies(Path source) {
         long started = System.nanoTime();
+        // resolve + resolve-plugins 按项目 BOM 精确解析传递依赖（避免 go-offline 遗漏 BOM 覆盖版本），再辅以 go-offline 补齐插件依赖。
         String command = "mvn -B -ntp -s /platform/settings.xml "
+                + "org.apache.maven.plugins:maven-dependency-plugin:3.7.1:resolve "
+                + "org.apache.maven.plugins:maven-dependency-plugin:3.7.1:resolve-plugins "
                 + "org.apache.maven.plugins:maven-dependency-plugin:3.7.1:go-offline";
         String image = "maven:3.8.5-openjdk-17-slim";
         String containerId = null;
@@ -433,7 +436,7 @@ public class DockerSandboxService {
             settings = Files.createTempFile("studio-maven-settings-", ".xml");
             Files.writeString(settings, """
                     <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">
-                      <mirrors><mirror><id>studio-central</id><mirrorOf>*</mirrorOf>
+                      <mirrors><mirror><id>central</id><mirrorOf>*</mirrorOf>
                         <url>https://repo.maven.apache.org/maven2</url>
                       </mirror></mirrors>
                     </settings>
@@ -523,11 +526,11 @@ public class DockerSandboxService {
     }
 
     /**
-     * 在修复会话中执行最小生产源码编译，快速把最新编译器证据反馈给修复器。
+     * 执行脚手架预编译（含测试源码），在线阶段一并缓存主依赖与 test scope 依赖（如 spring-security-test）。
      */
     public SandboxExecutionResult runCompileInSandboxWithResult(Path projectPath, String projectType) {
         String cmd = "SPRING_BOOT".equals(projectType) || "PURE_JAVA_MAVEN".equals(projectType)
-                ? "mvn -DskipTests compile"
+                ? "mvn -DskipTests test-compile"
                 : "find . -name \"*.java\" > sources.txt && javac -d . @sources.txt";
         return executeInDockerWithResult(projectPath, projectType, cmd, false);
     }

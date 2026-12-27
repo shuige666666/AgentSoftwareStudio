@@ -120,6 +120,25 @@ class DevelopmentAgentRuntimeTest {
         assertTrue(result.modelTurns() < 12, "Should stop early on stagnation, turns=" + result.modelTurns());
     }
 
+    @Test
+    void treatsInspectionOnlyBashAsReadOnlyButAllowsMavenAndMutatingBash() {
+        ObjectMapper mapper = new ObjectMapper();
+        WorkspaceTools tools = new WorkspaceTools(
+                mock(DockerSandboxService.class),
+                mock(ProjectVerificationService.class),
+                mapper);
+
+        assertTrue(tools.isInspectionOnlyCall(
+                new ToolCall("c1", "bash", "{\"command\":\"ls /usr/share/maven/ref/repository\"}"),
+                "{\"exitCode\":0,\"output\":\"ok\"}"));
+        assertFalse(tools.isInspectionOnlyCall(
+                new ToolCall("c2", "bash", "{\"command\":\"cd /workspace\\nmvn -o -B -ntp -llr test\"}"),
+                "{\"exitCode\":0,\"output\":\"BUILD SUCCESS\"}"));
+        assertFalse(tools.isInspectionOnlyCall(
+                new ToolCall("c3", "bash", "{\"command\":\"echo hi > a.txt\"}"),
+                "{\"exitCode\":0,\"changedFiles\":[\"a.txt\"]}"));
+    }
+
     private DevelopmentAgentRuntime buildRuntime(ToolCallingModel model,
                                                  ProjectVerificationService verifier,
                                                  ObjectMapper mapper,

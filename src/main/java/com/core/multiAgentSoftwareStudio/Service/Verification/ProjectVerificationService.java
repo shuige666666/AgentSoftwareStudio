@@ -358,9 +358,10 @@ public class ProjectVerificationService {
                                                         String projectType,
                                                         boolean packagePhase,
                                                         Path reportDir) throws IOException {
+        // -llr (--legacy-local-repository) 避免宿主机不同镜像 ID 写入的 _remote.repositories 触发离线误报。
         String command = packagePhase
-                ? "mvn -o -B -ntp -DskipTests package"
-                : "mvn -o -B -ntp test";
+                ? "mvn -o -B -ntp -llr -DskipTests package"
+                : "mvn -o -B -ntp -llr test";
         if (!"SPRING_BOOT".equalsIgnoreCase(projectType) && !"PURE_JAVA_MAVEN".equalsIgnoreCase(projectType)) {
             command = packagePhase
                     ? "find . -name '*.java' > /tmp/sources.txt && javac -d /tmp/classes @/tmp/sources.txt"

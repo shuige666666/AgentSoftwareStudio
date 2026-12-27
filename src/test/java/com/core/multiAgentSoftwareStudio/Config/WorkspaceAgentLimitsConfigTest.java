@@ -11,8 +11,8 @@ class WorkspaceAgentLimitsConfigTest {
     void exposesSafeV2DevelopmentDefaults() {
         WorkspaceAgentLimitsConfig config = new WorkspaceAgentLimitsConfig();
 
-        assertEquals(60, config.getDevelopment().getMaxModelTurns());
-        assertEquals(180, config.getDevelopment().getMaxToolCalls());
+        assertEquals(80, config.getDevelopment().getMaxModelTurns());
+        assertEquals(220, config.getDevelopment().getMaxToolCalls());
         assertEquals(3, config.getStagnation().getMaxIdenticalToolCalls());
         assertEquals(6, config.getStagnation().getMaxConsecutiveReadOnlyTurns());
         assertEquals(64_000, config.getContext().getMaxContextTokens());

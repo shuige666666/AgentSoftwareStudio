@@ -33,15 +33,16 @@ public class DevelopmentAgentRuntime {
             - list_files, search_code, read_file: inspect the workspace (read_file also reads .software-studio/ planning docs).
             - write_file: create new files or overwrite a file completely (prefer this for new files and full rewrites).
             - edit_file: make targeted exact-text replacements in existing files (no file hash needed).
-            - bash: run offline Maven build/tests inside the isolated container (e.g. `mvn -o -B -ntp test-compile`, `mvn -o -B -ntp -Dtest=MyTest test`).
-              Note: container runs offline (`--network none`). For H2 file persistence use `jdbc:h2:file:./data/...` WITHOUT `AUTO_SERVER=TRUE`.
+            - bash: run offline Maven build/tests inside the isolated container (e.g. `mvn -o -B -ntp -llr test-compile`, `mvn -o -B -ntp -llr -Dtest=MyTest test`).
+              Note: container runs offline (`--network none`). Do NOT inspect `/usr/share/maven` or add unrequested third-party libraries; stick to the pre-installed starters in `pom.xml`. Run plain `mvn` without piping through `grep` (which hides javac error details), and use `read_file` instead of `bash cat/sed`.
             - finish: call when ALL required backend endpoints, frontend pages/assets, meaningful business tests, and project-root README.md are implemented and tested.
 
             Working guidelines:
-            1. Inspect the scaffold briefly (1-2 turns), then start writing backend and frontend code cleanly under the specified rootPackage.
-            2. Write real business/integration tests (MockMvc or SpringBootTest covering happy paths and 400/404 error cases), not only empty contextLoads().
-            3. Run fast focused `mvn -o -B -ntp test` via `bash` after implementing core features, then write an accurate README.md (do NOT reference `./mvnw` unless wrapper files exist).
-            4. Call `finish` as soon as everything works. If `finish` reports verification diagnostics, fix the root cause and call `finish` again.
+            1. Inspect the scaffold briefly (1-2 turns), then batch independent `write_file` calls to implement backend and frontend cleanly under the specified rootPackage.
+            2. Keep shared in-memory state thread-safe (avoid check-then-act races). When file persistence is requested, explicitly configure `spring.datasource.url=jdbc:h2:file:./data/...` (WITHOUT `AUTO_SERVER=TRUE`). Use `@Valid` + `@RestControllerAdvice` for clean 400/404/409 responses.
+            3. Write real business/integration tests (MockMvc or SpringBootTest covering happy paths and 400/404/409/auth edge cases), not only empty contextLoads(). Bound all `while` loops or add JUnit `@Timeout` so tests never hang.
+            4. Run fast focused `mvn -o -B -ntp -llr test` via `bash` (without `grep`) after implementing core features, then write an accurate README.md (do NOT reference `./mvnw` unless wrapper files exist).
+            5. Call `finish` as soon as everything works. If `finish` reports verification diagnostics, fix the root cause and call `finish` again.
             """;
 
     private final ToolCallingModel model;
@@ -186,7 +187,7 @@ public class DevelopmentAgentRuntime {
                     lastToolName = call.name();
                     lastToolResult = result;
 
-                    if (!tools.isReadOnlyTool(call.name())) {
+                    if (!tools.isInspectionOnlyCall(call, result)) {
                         turnHadOnlyReads = false;
                     }
                     String sig = call.name() + ":" + (call.arguments() == null ? "" : call.arguments().trim());

@@ -71,6 +71,32 @@ public class WorkspaceTools {
         return "list_files".equals(name) || "search_code".equals(name) || "read_file".equals(name);
     }
 
+    /** 识别纯只读探查调用（含未执行构建/测试且未修改工作区的只读 bash，防止 ls/cat/javap 绕过停滞保护）。 */
+    public boolean isInspectionOnlyCall(ToolCall call, String result) {
+        if (call == null || isReadOnlyTool(call.name())) {
+            return true;
+        }
+        if (!"bash".equals(call.name())) {
+            return false;
+        }
+        if (result != null && result.contains("\"changedFiles\"")) {
+            return false;
+        }
+        String command = extractBashCommand(call.arguments()).toLowerCase(Locale.ROOT);
+        return !command.matches("(?s).*\\b(mvn|javac|java|rm|mv|cp|mkdir|touch)\\b.*");
+    }
+
+    private String extractBashCommand(String rawArgs) {
+        if (rawArgs == null || rawArgs.isBlank()) {
+            return "";
+        }
+        try {
+            return mapper.readTree(rawArgs).path("command").asText("");
+        } catch (Exception ignored) {
+            return rawArgs;
+        }
+    }
+
     public String execute(DevelopmentSession session, ToolCall call) {
         if (call == null || call.name() == null || call.name().isBlank()) {
             return jsonError("INVALID_TOOL_CALL", "Tool name is missing.");
@@ -334,7 +360,7 @@ public class WorkspaceTools {
         if (containerCwd == null) {
             return jsonError("INVALID_CWD", "cwd must stay within /workspace: " + rawCwd);
         }
-        int timeoutSeconds = Math.max(5, Math.min(300, args.path("timeoutSeconds").asInt(180)));
+        int timeoutSeconds = Math.max(5, Math.min(180, args.path("timeoutSeconds").asInt(120)));
 
         try {
             if (session.shell() == null || session.shell().closed()) {
@@ -362,6 +388,13 @@ public class WorkspaceTools {
             out.put("output", boundText(exec.output(), MAX_BASH_OUTPUT_CHARS));
             if (!surefire.isBlank()) {
                 out.put("surefireFailures", surefire);
+            }
+            String lowerCmd = command.toLowerCase(Locale.ROOT);
+            if (exec.timedOut() && lowerCmd.contains("mvn")) {
+                out.put("hint", "Maven command timed out. Check for infinite loops or blocking waits in tests, add strict iteration bounds or JUnit @Timeout, and isolate with -Dtest=ClassName.");
+            } else if ((exec.exitCode() == null || exec.exitCode() != 0)
+                    && lowerCmd.contains("mvn") && lowerCmd.contains("grep")) {
+                out.put("hint", "Maven output was piped through grep, which often hides javac symbol/location lines and assertion details. Re-run plain 'mvn -o -B -ntp -llr test-compile' or 'mvn -o -B -ntp -llr -Dtest=...' without grep.");
             }
             if (!changed.isEmpty()) {
                 ArrayNode changedNode = out.putArray("changedFiles");
@@ -651,11 +684,11 @@ public class WorkspaceTools {
                 "Edit an existing file via exact unique text replacement (no hash required). Supports single {oldText, newText} or batch {edits:[{oldText,newText}]}.",
                 editFileSchema()));
         defs.add(def("bash",
-                "Run a shell command in the isolated offline Maven/Java 17 container (e.g. 'mvn -o -B -ntp test-compile' or 'mvn -o -B -ntp -Dtest=MyTest test').",
+                "Run a shell command in the isolated offline Maven/Java 17 container (e.g. 'mvn -o -B -ntp -llr test-compile' or 'mvn -o -B -ntp -llr -Dtest=MyTest test'). Do NOT pipe mvn output through grep (it hides javac error lines); use read_file/search_code instead of bash cat/sed/grep.",
                 schema(List.of("command"),
                         "command", "string", "Shell command to execute.",
                         "cwd", "string", "Optional relative directory inside /workspace.",
-                        "timeoutSeconds", "integer", "Timeout in seconds (5-300, default 180).")));
+                        "timeoutSeconds", "integer", "Timeout in seconds (5-180, default 120).")));
         defs.add(def("finish",
                 "Declare that implementation, business tests, and README.md are complete. Triggers authoritative isolated verification (build, tests, runtime checks).",
                 schema(List.of("summary"),

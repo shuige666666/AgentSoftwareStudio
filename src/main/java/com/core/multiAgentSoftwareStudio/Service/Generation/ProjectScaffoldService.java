@@ -96,6 +96,20 @@ public class ProjectScaffoldService {
                             </dependency>
                     """;
         }
+        if (needsSecurity(data)) {
+            dependencies.add("spring-boot-starter-security");
+            extraDependenciesXml += """
+                            <dependency>
+                                <groupId>org.springframework.boot</groupId>
+                                <artifactId>spring-boot-starter-security</artifactId>
+                            </dependency>
+                            <dependency>
+                                <groupId>org.springframework.security</groupId>
+                                <artifactId>spring-security-test</artifactId>
+                                <scope>test</scope>
+                            </dependency>
+                    """;
+        }
         dependencies.add("spring-boot-starter-test");
         data.scaffoldSpec = new ProjectScaffoldSpec(
                 data.prd == null ? artifactId : data.prd.projectName(),
@@ -180,6 +194,13 @@ public class ProjectScaffoldService {
         }
         return data.prd != null && data.prd.techStack().stream()
                 .anyMatch(item -> item != null && containsAny(item.toLowerCase(Locale.ROOT), "websocket", "stomp"));
+    }
+
+    private boolean needsSecurity(SoftwareStudioWorkflowData data) {
+        if (hasPlannedDependency(data, "security")) return true;
+        return data.prd != null && data.prd.techStack().stream()
+                .anyMatch(item -> item != null && containsAny(item.toLowerCase(Locale.ROOT),
+                        "spring-boot-starter-security", "spring security"));
     }
 
     private boolean hasPlannedDependency(SoftwareStudioWorkflowData data, String... markers) {
