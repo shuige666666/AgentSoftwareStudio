@@ -1,0 +1,229 @@
+{
+  "startedAt" : "2026-12-26T17:36:36.718189200Z",
+  "finishedAt" : "2026-12-26T17:47:58.149239500Z",
+  "models" : {
+    "coderModel" : {
+      "requestedName" : "qwen3.7-flash",
+      "reportedName" : null,
+      "provider" : "dashscope.aliyuncs.com",
+      "baseUrl" : "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "temperature" : 0.1,
+      "maxOutputTokens" : 16384,
+      "timeoutSeconds" : 240,
+      "jsonOutputEnabled" : true,
+      "revision" : "unknown",
+      "manualReleaseLabel" : null
+    },
+    "logicModel" : {
+      "requestedName" : "qwen3.8-max-0902",
+      "reportedName" : null,
+      "provider" : "dashscope.aliyuncs.com",
+      "baseUrl" : "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "temperature" : 0.3,
+      "maxOutputTokens" : 8192,
+      "timeoutSeconds" : 240,
+      "jsonOutputEnabled" : true,
+      "revision" : "unknown",
+      "manualReleaseLabel" : null
+    }
+  },
+  "agentModelAssignments" : [ {
+    "agent" : "DevelopmentAgentRuntime",
+    "modelRef" : "coderModel"
+  }, {
+    "agent" : "PlanningAgent",
+    "modelRef" : "logicModel"
+  } ],
+  "benchmarkConfig" : {
+    "caseIds" : [ "poll-system-behavior-v1" ],
+    "repetitions" : 1,
+    "repairBudget" : null,
+    "gitCommit" : "9ef09bff073a0bf016d371f86f6d8bc64e4cf228",
+    "gitDirty" : true,
+    "workingTreeFingerprint" : "f01f504144a7e2c5ef9a7e317e08d1f02b2f5bad557c3e41e47ef87c66036d4c",
+    "requirementSha256" : {
+      "poll-system-behavior-v1" : "14bd21fbe2c229b855365018a6b8e83afeed3c63c42da3d6ac0185717da46527"
+    },
+    "development" : {
+      "maxModelTurns" : 60,
+      "maxToolCalls" : 120,
+      "verificationProtocol" : "snapshot-build-all-tests-contract-final-v1"
+    },
+    "planningSourceProjectId" : null,
+    "replayMode" : "SAVED_PLAN"
+  },
+  "cases" : [ {
+    "caseId" : "poll-system-behavior-v1",
+    "repetitionIndex" : 1,
+    "repetitionCount" : 1,
+    "platformSuccess" : true,
+    "independentQualityPassed" : true,
+    "manualVerdict" : "NOT_REVIEWED",
+    "projectPath" : "ai_generated_projects\\online-voting-system_20261227_013731",
+    "elapsedMillis" : 681209,
+    "quality" : {
+      "passed" : true,
+      "findings" : [ {
+        "gate" : "HAS_SPRING_CONTEXT_TEST",
+        "passed" : true,
+        "evidence" : "Generated Spring context test exists."
+      }, {
+        "gate" : "CONTRACT_GATES_PASSED",
+        "passed" : true,
+        "evidence" : "Final semantic contract gates passed."
+      }, {
+        "gate" : "NO_PLACEHOLDER_SOURCE",
+        "passed" : true,
+        "evidence" : "No known placeholder source was found."
+      }, {
+        "gate" : "TESTS_EXECUTED_AND_GREEN",
+        "passed" : true,
+        "evidence" : "Generated tests executed and reported zero failures and errors."
+      }, {
+        "gate" : "HAS_TEST_SOURCE",
+        "passed" : true,
+        "evidence" : "Generated test source exists."
+      } ]
+    },
+    "usage" : {
+      "calls" : 48,
+      "successfulCalls" : 48,
+      "failedCalls" : 0,
+      "durationMillis" : 410268,
+      "inputCacheHitTokens" : 689472,
+      "inputCacheMissTokens" : 113698,
+      "outputTokens" : 36072,
+      "totalTokens" : 839242,
+      "cacheMetricsAvailable" : true,
+      "finishReasonCounts" : {
+        "stop" : 2,
+        "length" : 0,
+        "contentFilter" : 0,
+        "toolCalls" : 46,
+        "other" : 0
+      },
+      "failureCounts" : {
+        "timeout" : 0,
+        "httpError" : 0,
+        "interrupted" : 0,
+        "responseParseError" : 0,
+        "providerError" : 0,
+        "unknown" : 0
+      },
+      "outputValidationCounts" : {
+        "emptyContent" : 0,
+        "jsonParseError" : 0,
+        "schemaValidationError" : 0
+      },
+      "modelUsage" : {
+        "qwen3.7-flash" : {
+          "calls" : 46,
+          "failedCalls" : 0,
+          "inputCacheHitTokens" : 689472,
+          "inputCacheMissTokens" : 111956,
+          "outputTokens" : 29610,
+          "totalTokens" : 831038
+        },
+        "qwen3.8-max-0902" : {
+          "calls" : 2,
+          "failedCalls" : 0,
+          "inputCacheHitTokens" : 0,
+          "inputCacheMissTokens" : 1742,
+          "outputTokens" : 6462,
+          "totalTokens" : 8204
+        }
+      }
+    },
+    "attemptsUsed" : 1,
+    "finalFailureKind" : "NONE",
+    "validationWarningCount" : 0,
+    "verificationSummary" : {
+      "buildExitCode" : 0,
+      "testExitCode" : 0,
+      "buildPassed" : true,
+      "testPassed" : true,
+      "testsRun" : 19,
+      "failures" : 0,
+      "errors" : 0,
+      "buildDurationMillis" : 10982,
+      "testDurationMillis" : 13536,
+      "primaryFailureKind" : "NONE"
+    },
+    "runSummary" : {
+      "preflightChecks" : 2,
+      "verificationSteps" : 4,
+      "modelTurnsUsed" : 46,
+      "toolCallsUsed" : 46,
+      "failureCounts" : { },
+      "failedGateCounts" : { }
+    },
+    "workflowError" : null,
+    "behavior" : {
+      "status" : "PASS",
+      "findings" : [ {
+        "behavior" : "poll.create",
+        "passed" : true,
+        "evidence" : "HTTP 201, Location=, body={\"id\":1,\"question\":\"选项测试\",\"options\":[\"A\",\"B\"],\"counts\":{\"A\":0,\"B\":0}}",
+        "status" : "PASS",
+        "request" : "POST /api/polls; 输入见公开检查约定",
+        "expected" : "POST /api/polls {question:选项测试,options:[A,B]}: 201; id 非空"
+      }, {
+        "behavior" : "poll.initial",
+        "passed" : true,
+        "evidence" : "HTTP 200, Location=, body={\"counts\":{\"A\":0,\"B\":0}}",
+        "status" : "PASS",
+        "request" : "GET /api/polls/1/results",
+        "expected" : "GET /api/polls/{id}/results: 200; counts={A:0,B:0}"
+      }, {
+        "behavior" : "poll.vote.first",
+        "passed" : true,
+        "evidence" : "HTTP 201, Location=, body={\"pollId\":1,\"option\":\"A\",\"voterId\":\"alice\",\"counts\":{\"A\":1,\"B\":0}}",
+        "status" : "PASS",
+        "request" : "POST /api/polls/1/votes; 输入见公开检查约定",
+        "expected" : "POST /api/polls/{id}/votes {voterId:alice,option:A}: 200 或 201"
+      }, {
+        "behavior" : "poll.result.first",
+        "passed" : true,
+        "evidence" : "HTTP 200, Location=, body={\"counts\":{\"A\":1,\"B\":0}}",
+        "status" : "PASS",
+        "request" : "GET /api/polls/1/results",
+        "expected" : "GET results: 200; counts={A:1,B:0}"
+      }, {
+        "behavior" : "poll.vote.duplicate",
+        "passed" : true,
+        "evidence" : "HTTP 409, Location=, body=",
+        "status" : "PASS",
+        "request" : "POST /api/polls/1/votes; 输入见公开检查约定",
+        "expected" : "POST votes {voterId:alice,option:B}: 409; 不增加票数"
+      }, {
+        "behavior" : "poll.result.afterDuplicate",
+        "passed" : true,
+        "evidence" : "HTTP 200, Location=, body={\"counts\":{\"A\":1,\"B\":0}}",
+        "status" : "PASS",
+        "request" : "GET /api/polls/1/results",
+        "expected" : "GET results: 200; counts={A:1,B:0}"
+      }, {
+        "behavior" : "poll.vote.second",
+        "passed" : true,
+        "evidence" : "HTTP 201, Location=, body={\"pollId\":1,\"option\":\"B\",\"voterId\":\"bob\",\"counts\":{\"A\":1,\"B\":1}}",
+        "status" : "PASS",
+        "request" : "POST /api/polls/1/votes; 输入见公开检查约定",
+        "expected" : "POST votes {voterId:bob,option:B}: 200 或 201"
+      }, {
+        "behavior" : "poll.result.final",
+        "passed" : true,
+        "evidence" : "HTTP 200, Location=, body={\"counts\":{\"A\":1,\"B\":1}}",
+        "status" : "PASS",
+        "request" : "GET /api/polls/1/results",
+        "expected" : "GET results: 200; counts={A:1,B:1}"
+      } ],
+      "reason" : null
+    }
+  } ],
+  "platformSuccessCount" : 1,
+  "independentQualityPassCount" : 1,
+  "falseSuccessCount" : 0,
+  "falseSuccessRate" : 0.0,
+  "reportPath" : "E:\\Study\\AI Project Study\\前期的小项目学习\\SoftwareStudio-5\\benchmark-results\\benchmark-2026-12-26T17-36-36.718189200Z.json",
+  "fullWorkflowSuccessRate" : 1.0
+}

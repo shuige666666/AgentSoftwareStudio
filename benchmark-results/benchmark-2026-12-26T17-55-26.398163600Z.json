@@ -1,0 +1,341 @@
+{
+  "startedAt" : "2026-12-26T17:55:26.398163600Z",
+  "finishedAt" : "2026-12-26T18:02:57.124803900Z",
+  "models" : {
+    "coderModel" : {
+      "requestedName" : "qwen4-max",
+      "reportedName" : null,
+      "provider" : "dashscope.aliyuncs.com",
+      "baseUrl" : "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "temperature" : 0.1,
+      "maxOutputTokens" : 16384,
+      "timeoutSeconds" : 240,
+      "jsonOutputEnabled" : true,
+      "revision" : "unknown",
+      "manualReleaseLabel" : null
+    },
+    "logicModel" : {
+      "requestedName" : "qwen3.8-max-0902",
+      "reportedName" : null,
+      "provider" : "dashscope.aliyuncs.com",
+      "baseUrl" : "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "temperature" : 0.3,
+      "maxOutputTokens" : 8192,
+      "timeoutSeconds" : 240,
+      "jsonOutputEnabled" : true,
+      "revision" : "unknown",
+      "manualReleaseLabel" : null
+    }
+  },
+  "agentModelAssignments" : [ {
+    "agent" : "DevelopmentAgentRuntime",
+    "modelRef" : "coderModel"
+  }, {
+    "agent" : "PlanningAgent",
+    "modelRef" : "logicModel"
+  } ],
+  "benchmarkConfig" : {
+    "caseIds" : [ "blog-form-behavior-v1" ],
+    "repetitions" : 1,
+    "repairBudget" : null,
+    "gitCommit" : "9ef09bff073a0bf016d371f86f6d8bc64e4cf228",
+    "gitDirty" : true,
+    "workingTreeFingerprint" : "f01f504144a7e2c5ef9a7e317e08d1f02b2f5bad557c3e41e47ef87c66036d4c",
+    "requirementSha256" : {
+      "blog-form-behavior-v1" : "41094bd826d429f92514167e6d4ac14e7c2fe39180ab2f678edad8fabbc08ad7"
+    },
+    "development" : {
+      "maxModelTurns" : 60,
+      "maxToolCalls" : 120,
+      "verificationProtocol" : "snapshot-build-all-tests-contract-final-v1"
+    },
+    "planningSourceProjectId" : null,
+    "replayMode" : "SAVED_PLAN"
+  },
+  "cases" : [ {
+    "caseId" : "blog-form-behavior-v1",
+    "repetitionIndex" : 1,
+    "repetitionCount" : 1,
+    "platformSuccess" : true,
+    "independentQualityPassed" : true,
+    "manualVerdict" : "NOT_REVIEWED",
+    "projectPath" : "ai_generated_projects\\Java_17_Spring_Boot_博客_20261227_015700",
+    "elapsedMillis" : 450512,
+    "quality" : {
+      "passed" : true,
+      "findings" : [ {
+        "gate" : "NO_PLACEHOLDER_SOURCE",
+        "passed" : true,
+        "evidence" : "No known placeholder source was found."
+      }, {
+        "gate" : "TESTS_EXECUTED_AND_GREEN",
+        "passed" : true,
+        "evidence" : "Generated tests executed and reported zero failures and errors."
+      }, {
+        "gate" : "CONTRACT_GATES_PASSED",
+        "passed" : true,
+        "evidence" : "Final semantic contract gates passed."
+      }, {
+        "gate" : "HAS_SPRING_CONTEXT_TEST",
+        "passed" : true,
+        "evidence" : "Generated Spring context test exists."
+      }, {
+        "gate" : "HAS_TEST_SOURCE",
+        "passed" : true,
+        "evidence" : "Generated test source exists."
+      } ]
+    },
+    "usage" : {
+      "calls" : 24,
+      "successfulCalls" : 24,
+      "failedCalls" : 0,
+      "durationMillis" : 338913,
+      "inputCacheHitTokens" : 187392,
+      "inputCacheMissTokens" : 23124,
+      "outputTokens" : 25581,
+      "totalTokens" : 236097,
+      "cacheMetricsAvailable" : true,
+      "finishReasonCounts" : {
+        "stop" : 2,
+        "length" : 0,
+        "contentFilter" : 0,
+        "toolCalls" : 22,
+        "other" : 0
+      },
+      "failureCounts" : {
+        "timeout" : 0,
+        "httpError" : 0,
+        "interrupted" : 0,
+        "responseParseError" : 0,
+        "providerError" : 0,
+        "unknown" : 0
+      },
+      "outputValidationCounts" : {
+        "emptyContent" : 0,
+        "jsonParseError" : 0,
+        "schemaValidationError" : 0
+      },
+      "modelUsage" : {
+        "qwen3.8-max-0902" : {
+          "calls" : 2,
+          "failedCalls" : 0,
+          "inputCacheHitTokens" : 0,
+          "inputCacheMissTokens" : 2224,
+          "outputTokens" : 8823,
+          "totalTokens" : 11047
+        },
+        "qwen4-max" : {
+          "calls" : 22,
+          "failedCalls" : 0,
+          "inputCacheHitTokens" : 187392,
+          "inputCacheMissTokens" : 20900,
+          "outputTokens" : 16758,
+          "totalTokens" : 225050
+        }
+      }
+    },
+    "attemptsUsed" : 1,
+    "finalFailureKind" : "NONE",
+    "validationWarningCount" : 0,
+    "verificationSummary" : {
+      "buildExitCode" : 0,
+      "testExitCode" : 0,
+      "buildPassed" : true,
+      "testPassed" : true,
+      "testsRun" : 30,
+      "failures" : 0,
+      "errors" : 0,
+      "buildDurationMillis" : 11246,
+      "testDurationMillis" : 13827,
+      "primaryFailureKind" : "NONE"
+    },
+    "runSummary" : {
+      "preflightChecks" : 1,
+      "verificationSteps" : 2,
+      "modelTurnsUsed" : 22,
+      "toolCallsUsed" : 22,
+      "failureCounts" : { },
+      "failedGateCounts" : { }
+    },
+    "workflowError" : null,
+    "behavior" : {
+      "status" : "PASS",
+      "findings" : [ {
+        "behavior" : "list-page",
+        "passed" : true,
+        "evidence" : "HTTP 200; Location=; body=<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"UTF-8\"> <title>博客 - 文章列表</title> <link rel=\"stylesheet\" href=\"/css/style.css\"> </head> <body> <header class=\"site-header\"> <h1><a href=\"/articles\">我的博客</a></h1> <a class=\"btn\" href=\"/articles/new\">写文章</a> </header> <main> <form class=\"search-",
+        "status" : "PASS",
+        "request" : "GET /articles",
+        "expected" : "200; 可使用的列表 HTML"
+      }, {
+        "behavior" : "create-form",
+        "passed" : true,
+        "evidence" : "HTTP 200; Location=; body=<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"UTF-8\"> <title>博客 - 写文章</title> <link rel=\"stylesheet\" href=\"/css/style.css\"> </head> <body> <header class=\"site-header\"> <h1><a href=\"/articles\">我的博客</a></h1> </header> <main> <h2>写文章</h2> <form method=\"post\" action=\"/articles\" class=\"articl",
+        "status" : "PASS",
+        "request" : "GET /articles/new",
+        "expected" : "200; title/content 表单字段"
+      }, {
+        "behavior" : "create-redirect",
+        "passed" : true,
+        "evidence" : "HTTP 302; Location=http://127.0.0.1:8342/articles; body=",
+        "status" : "PASS",
+        "request" : "POST /articles; form=content=UniqueAlphaContent&title=Acceptance+Alpha",
+        "expected" : "302/303; Location=/articles"
+      }, {
+        "behavior" : "created-visible",
+        "passed" : true,
+        "evidence" : "HTTP 200; Location=; body=<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"UTF-8\"> <title>博客 - 文章列表</title> <link rel=\"stylesheet\" href=\"/css/style.css\"> </head> <body> <header class=\"site-header\"> <h1><a href=\"/articles\">我的博客</a></h1> <a class=\"btn\" href=\"/articles/new\">写文章</a> </header> <main> <form class=\"search-",
+        "status" : "PASS",
+        "request" : "GET /articles",
+        "expected" : "200; 显示新文章标题"
+      }, {
+        "behavior" : "detail-content-comment-form",
+        "passed" : true,
+        "evidence" : "HTTP 200; Location=; body=<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"UTF-8\"> <title>博客 - Acceptance Alpha</title> <link rel=\"stylesheet\" href=\"/css/style.css\"> </head> <body> <header class=\"site-header\"> <h1><a href=\"/articles\">我的博客</a></h1> </header> <main> <article class=\"article-detail\"> <h2>Acceptance Alph",
+        "status" : "PASS",
+        "request" : "GET /articles/1",
+        "expected" : "200; 文章内容及 nickname 评论表单"
+      }, {
+        "behavior" : "edit-prefilled",
+        "passed" : true,
+        "evidence" : "HTTP 200; Location=; body=<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"UTF-8\"> <title>博客 - 编辑文章</title> <link rel=\"stylesheet\" href=\"/css/style.css\"> </head> <body> <header class=\"site-header\"> <h1><a href=\"/articles\">我的博客</a></h1> </header> <main> <h2>编辑文章</h2> <form method=\"post\" action=\"/articles/1\" class=\"ar",
+        "status" : "PASS",
+        "request" : "GET /articles/1/edit",
+        "expected" : "200; 编辑表单预填标题和内容"
+      }, {
+        "behavior" : "update-redirect",
+        "passed" : true,
+        "evidence" : "HTTP 302; Location=http://127.0.0.1:8342/articles/1; body=",
+        "status" : "PASS",
+        "request" : "POST /articles/1; form=content=UniqueBetaContent&title=Acceptance+Beta",
+        "expected" : "302/303; Location=/articles/1"
+      }, {
+        "behavior" : "updated-persisted",
+        "passed" : true,
+        "evidence" : "HTTP 200; Location=; body=<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"UTF-8\"> <title>博客 - Acceptance Beta</title> <link rel=\"stylesheet\" href=\"/css/style.css\"> </head> <body> <header class=\"site-header\"> <h1><a href=\"/articles\">我的博客</a></h1> </header> <main> <article class=\"article-detail\"> <h2>Acceptance Beta<",
+        "status" : "PASS",
+        "request" : "GET /articles/1",
+        "expected" : "200; 修改已保存且旧内容消失"
+      }, {
+        "behavior" : "comment-redirect",
+        "passed" : true,
+        "evidence" : "HTTP 302; Location=http://127.0.0.1:8342/articles/1; body=",
+        "status" : "PASS",
+        "request" : "POST /articles/1/comments; form=content=Independent+comment+content&nickname=Reviewer",
+        "expected" : "302/303; Location=/articles/1"
+      }, {
+        "behavior" : "comment-persisted",
+        "passed" : true,
+        "evidence" : "HTTP 200; Location=; body=<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"UTF-8\"> <title>博客 - Acceptance Beta</title> <link rel=\"stylesheet\" href=\"/css/style.css\"> </head> <body> <header class=\"site-header\"> <h1><a href=\"/articles\">我的博客</a></h1> </header> <main> <article class=\"article-detail\"> <h2>Acceptance Beta<",
+        "status" : "PASS",
+        "request" : "GET /articles/1",
+        "expected" : "200; 评论内容和昵称已保存"
+      }, {
+        "behavior" : "search-match",
+        "passed" : true,
+        "evidence" : "HTTP 200; Location=; body=<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"UTF-8\"> <title>博客 - 文章列表</title> <link rel=\"stylesheet\" href=\"/css/style.css\"> </head> <body> <header class=\"site-header\"> <h1><a href=\"/articles\">我的博客</a></h1> <a class=\"btn\" href=\"/articles/new\">写文章</a> </header> <main> <form class=\"search-",
+        "status" : "PASS",
+        "request" : "GET /articles?keyword=UniqueBetaContent",
+        "expected" : "200; 按内容搜索命中修改后的文章"
+      }, {
+        "behavior" : "search-excludes",
+        "passed" : true,
+        "evidence" : "HTTP 200; Location=; body=<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"UTF-8\"> <title>博客 - 文章列表</title> <link rel=\"stylesheet\" href=\"/css/style.css\"> </head> <body> <header class=\"site-header\"> <h1><a href=\"/articles\">我的博客</a></h1> <a class=\"btn\" href=\"/articles/new\">写文章</a> </header> <main> <form class=\"search-",
+        "status" : "PASS",
+        "request" : "GET /articles?keyword=AbsentSearchToken",
+        "expected" : "200; 无匹配时排除已有文章"
+      }, {
+        "behavior" : "invalid-create-400",
+        "passed" : true,
+        "evidence" : "HTTP 400; Location=; body=<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"UTF-8\"> <title>博客 - 写文章</title> <link rel=\"stylesheet\" href=\"/css/style.css\"> </head> <body> <header class=\"site-header\"> <h1><a href=\"/articles\">我的博客</a></h1> </header> <main> <h2>写文章</h2> <p class=\"error-banner\">提交失败，请修正以下错误后重试。</p> <form m",
+        "status" : "PASS",
+        "request" : "POST /articles; form=content=&title=bad",
+        "expected" : "400; 保留创建表单"
+      }, {
+        "behavior" : "invalid-update-400",
+        "passed" : true,
+        "evidence" : "HTTP 400; Location=; body=<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"UTF-8\"> <title>博客 - 编辑文章</title> <link rel=\"stylesheet\" href=\"/css/style.css\"> </head> <body> <header class=\"site-header\"> <h1><a href=\"/articles\">我的博客</a></h1> </header> <main> <h2>编辑文章</h2> <p class=\"error-banner\">提交失败，请修正以下错误后重试。</p> <form",
+        "status" : "PASS",
+        "request" : "POST /articles/1; form=content=&title=bad",
+        "expected" : "400; 非法修改被拒绝"
+      }, {
+        "behavior" : "invalid-update-preserves-state",
+        "passed" : true,
+        "evidence" : "HTTP 200; Location=; body=<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"UTF-8\"> <title>博客 - Acceptance Beta</title> <link rel=\"stylesheet\" href=\"/css/style.css\"> </head> <body> <header class=\"site-header\"> <h1><a href=\"/articles\">我的博客</a></h1> </header> <main> <article class=\"article-detail\"> <h2>Acceptance Beta<",
+        "status" : "PASS",
+        "request" : "GET /articles/1",
+        "expected" : "200; 非法修改不改变原内容"
+      }, {
+        "behavior" : "invalid-comment-400",
+        "passed" : true,
+        "evidence" : "HTTP 400; Location=; body=<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"UTF-8\"> <title>博客 - Acceptance Beta</title> <link rel=\"stylesheet\" href=\"/css/style.css\"> </head> <body> <header class=\"site-header\"> <h1><a href=\"/articles\">我的博客</a></h1> </header> <main> <article class=\"article-detail\"> <h2>Acceptance Beta<",
+        "status" : "PASS",
+        "request" : "POST /articles/1/comments; form=content=bad&nickname=x",
+        "expected" : "400; 非法昵称或评论内容被拒绝"
+      }, {
+        "behavior" : "missing-GET-/articles/99999999",
+        "passed" : true,
+        "evidence" : "HTTP 404; Location=; body={\"timestamp\":\"2026-12-26T18:02:51.554+00:00\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/articles/99999999\"}",
+        "status" : "PASS",
+        "request" : "GET /articles/99999999",
+        "expected" : "404; 不存在的文章"
+      }, {
+        "behavior" : "missing-GET-/articles/99999999/edit",
+        "passed" : true,
+        "evidence" : "HTTP 404; Location=; body={\"timestamp\":\"2026-12-26T18:02:51.697+00:00\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/articles/99999999/edit\"}",
+        "status" : "PASS",
+        "request" : "GET /articles/99999999/edit",
+        "expected" : "404; 不存在的文章"
+      }, {
+        "behavior" : "missing-POST-/articles/99999999",
+        "passed" : true,
+        "evidence" : "HTTP 404; Location=; body={\"timestamp\":\"2026-12-26T18:02:51.743+00:00\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/articles/99999999\"}",
+        "status" : "PASS",
+        "request" : "POST /articles/99999999; form=content=Valid+missing+content&nickname=Reviewer&title=Valid+title",
+        "expected" : "404; 不存在的文章"
+      }, {
+        "behavior" : "missing-POST-/articles/99999999/delete",
+        "passed" : true,
+        "evidence" : "HTTP 404; Location=; body={\"timestamp\":\"2026-12-26T18:02:51.747+00:00\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/articles/99999999/delete\"}",
+        "status" : "PASS",
+        "request" : "POST /articles/99999999/delete; form=content=Valid+missing+content&nickname=Reviewer&title=Valid+title",
+        "expected" : "404; 不存在的文章"
+      }, {
+        "behavior" : "missing-POST-/articles/99999999/comments",
+        "passed" : true,
+        "evidence" : "HTTP 404; Location=; body={\"timestamp\":\"2026-12-26T18:02:51.795+00:00\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/articles/99999999/comments\"}",
+        "status" : "PASS",
+        "request" : "POST /articles/99999999/comments; form=content=Valid+missing+content&nickname=Reviewer&title=Valid+title",
+        "expected" : "404; 不存在的文章"
+      }, {
+        "behavior" : "delete-redirect",
+        "passed" : true,
+        "evidence" : "HTTP 302; Location=http://127.0.0.1:8342/articles; body=",
+        "status" : "PASS",
+        "request" : "POST /articles/1/delete; form=",
+        "expected" : "302/303; Location=/articles"
+      }, {
+        "behavior" : "delete-effective",
+        "passed" : true,
+        "evidence" : "HTTP 404; Location=; body={\"timestamp\":\"2026-12-26T18:02:51.803+00:00\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/articles/1\"}",
+        "status" : "PASS",
+        "request" : "GET /articles/1",
+        "expected" : "404; 已删除文章不可查询"
+      }, {
+        "behavior" : "deleted-not-listed",
+        "passed" : true,
+        "evidence" : "HTTP 200; Location=; body=<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"UTF-8\"> <title>博客 - 文章列表</title> <link rel=\"stylesheet\" href=\"/css/style.css\"> </head> <body> <header class=\"site-header\"> <h1><a href=\"/articles\">我的博客</a></h1> <a class=\"btn\" href=\"/articles/new\">写文章</a> </header> <main> <form class=\"search-",
+        "status" : "PASS",
+        "request" : "GET /articles",
+        "expected" : "200; 已删除文章不再列出"
+      } ],
+      "reason" : null
+    }
+  } ],
+  "platformSuccessCount" : 1,
+  "independentQualityPassCount" : 1,
+  "falseSuccessCount" : 0,
+  "falseSuccessRate" : 0.0,
+  "reportPath" : "E:\\Study\\AI Project Study\\前期的小项目学习\\SoftwareStudio-5\\benchmark-results\\benchmark-2026-12-26T17-55-26.398163600Z.json",
+  "fullWorkflowSuccessRate" : 1.0
+}
